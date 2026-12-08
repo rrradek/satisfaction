@@ -1,0 +1,515 @@
+# Spec: Satisfaction — MVP (V1)
+
+Status: **zakres potwierdzony, decyzje Q1–Q4 rozstrzygnięte (§23)** · 2026-12-08
+
+Jedyna specyfikacja aplikacji. Sekcje 3–13 opisują timer. Ich źródłem jest istniejąca, działająca wersja z artefaktu „Pomodoro Focus”, z wpisanymi zmianami dla Satisfaction (oznaczone **[nowe]** albo **[zmiana]**). Teksty interfejsu w cudzysłowach są obowiązujące co do znaku. Kod, nazwy zmiennych i komentarze po angielsku.
+
+---
+
+## 1. Cel
+
+- **Cel:** PWA „Satisfaction” na Maca. Timer pomodoro wierny wersji z artefaktu, z jedną zmianą: sesje i przerwy zapisują się na stałe, a nie tylko do północy. Do tego dochodzi osobny ekran kalendarza.
+- **Po co:** żeby było widać, że czas nie przeleciał. Rezultat pracy często przychodzi dopiero po tygodniach, a jeden dzień czy tydzień wydaje się pusty. Kalendarz i sumy godzin na projekt mają pokazać skumulowaną pracę.
+- **Kalendarz:** widok dnia i tygodnia na osi godzin (jak w aplikacji Session):
+  - sesje to bloki w kolorze projektu;
+  - przerwy to szare bloki;
+  - trwająca sesja rośnie na żywo;
+  - widać sumy godzin na projekt.
+
+  Widok miesiąca to siatka dni z czasem pracy i sumami na projekt. Przełącznik Timer / Kalendarz, nie oba widoki naraz.
+- **Edycja:** „+” dodaje wpis ręcznie, a kliknięcie bloku otwiera panel (projekt, intencja, start, koniec, Usuń). Bez przeciągania.
+- **Dla kogo:** jeden użytkownik (Radek), jeden Mac.
+- **Sukces:** codziennie używana zamiast artefaktu. Raport tygodnia i miesiąca pokazuje godziny na projekt.
+- **Ograniczenie:** jak najszybciej działająca wersja. Tylko Mac, dane lokalnie, bez konta i serwera, działa offline, da się zainstalować.
+
+## 2. Założenia
+
+1. Główna przeglądarka to **Chrome na macOS**, a aplikacja jest zainstalowana jako PWA (osobne okno w Docku). Safari może działać, ale nie jest celem testów.
+2. Stack jak w poprzednich projektach: Vite + React 19 + TypeScript, ręcznie napisany `manifest.webmanifest` i `sw.js` (§19).
+3. Kalendarz używa ciemnego motywu aplikacji. Zrzut z Session służy jako wzór układu, nie kolorów.
+4. Tydzień zaczyna się w poniedziałek, a daty i nazwy miesięcy są po polsku (`Intl`, locale `pl-PL`).
+5. Historia startuje od zera. Danych z artefaktu nie przenosimy (inna domena, a artefakt i tak pamięta tylko bieżący dzień).
+6. Domyślny widok kalendarza to tydzień. Aplikacja zapamiętuje ostatnio wybrany widok.
+
+---
+
+# Część A — Timer
+
+## 3. Ogólnie
+
+- Jednoekranowy timer w wąskiej kolumnie (max 460 px szerokości, wyśrodkowany), ciemny motyw, wygląd natywnego narzędzia na Maca. **[nowe]** Obok jest osobny ekran kalendarza (część B).
+- Cztery fazy: `idle` (ustawianie sesji), `run` (sesja skupienia), `done` (sesja zakończona), `break` (przerwa).
+- Czas liczony z timestampów (`Date.now()`), nie z licznika. Odświeżanie widoku co 250 ms.
+- Stan bieżący zapisywany w `localStorage` pod kluczem `satisfaction.state.v1` (zapis w try/catch, model w §18). **[zmiana]** Historia wpisów trafia do IndexedDB (§14).
+- Odświeżenie lub ponowne otwarcie aplikacji wznawia trwającą sesję albo przerwę. Jeśli czas sesji minął, gdy aplikacja była zamknięta, sesja kończy się zaraz po otwarciu.
+- Dźwięki generowane syntezą (Web Audio API, bez plików audio). AudioContext tworzony przy pierwszym kliknięciu (start sesji, przerwa, odsłuch dźwięku), bo przeglądarki blokują dźwięk bez interakcji. **[zmiana]** Dźwięki są planowane z wyprzedzeniem (§17.2).
+- Tytuł okna pokazuje stan (szczegóły przy fazach). W `idle`: „Satisfaction”.
+
+## 4. Wygląd
+
+- Kolory bazowe:
+  - tło `#29292b`;
+  - pole i panel `#313134`;
+  - obramowania `#4a4a4e`;
+  - tekst `#f2f2f3`;
+  - tekst drugorzędny `#a1a1a7`;
+  - kreski tarczy `#d6d6da`.
+- Faza `break`: jaśniejsze tło `#48484b` (panel `#525256`, obramowania `#626267`).
+- Faza `done`: całe tło w kolorze projektu. Tekst biały, a dla jasnych kolorów (luminancja (r·299+g·587+b·114)/1000 > 165) ciemny `#1d1d1f`. Ten „kolor na projekcie” (dalej: kolor-on) służy też do tarczy i przycisków w tej fazie.
+- Zmiana tła płynna (ok. 0,6 s).
+- Font systemowy (SF Pro na Macu, fallback Inter, system-ui). Bez fontów pobieranych z sieci.
+- Paleta 8 kolorów projektów (nazwy dla dostępności): niebieski `#3a6ee8`, zielony `#22b35e`, pomarańczowy `#f2801f`, czerwony `#e5484d`, fioletowy `#8b5cf6`, żółty `#e3b500`, turkusowy `#12a5b5`, różowy `#e0489a`.
+- Przyciski i cele kliknięcia mają min. 44 px i widoczny focus. Animacje wyłączone przy `prefers-reduced-motion`. Przy niskim oknie (≤ 640 px wysokości) mniejsze odstępy.
+
+## 5. Układ ekranu timera (od góry)
+
+1. **Nagłówek** (3 kolumny):
+   - lewo: przycisk dzwonka (ustawienia przypomnień), widoczny w `idle`, `run`, `break`;
+   - środek: kropki licznika sesji (klikalne);
+   - prawo:
+     - przycisk z kubkiem „Zrób przerwę teraz”, widoczny tylko w `idle`;
+     - **[nowe]** obok przycisk z ikoną kalendarza (`aria-label` „Kalendarz”), widoczny we wszystkich fazach, w `done` w kolorze-on. Otwiera kalendarz (§15.1).
+2. **Tytuł** (h1, ok. 31 px).
+3. **Pigułka projektu:** kolorowa kropka, nazwa i strzałka w dół. Menu projektów rozwija tylko w `idle` (w innych fazach jest nieaktywna i bez strzałki). Widoczna w `idle`, `run`, `done`.
+4. **Pole „Intencja”** (placeholder „Intencja”, max 80 znaków), tylko w `idle`. Treść zapamiętywana na bieżąco.
+5. **Tarcza** (zajmuje resztę wysokości, min. 210 px).
+6. **Rząd czasu:** przycisk „−5”, duży czas (ok. 44 px, cyfry tabularyczne), przycisk „+5”.
+7. **Pigułka zakresu:** „start → koniec” albo tekst statusu.
+8. **Linia błędu** (czerwonawa, `#ffb1b4`), znika po 3,5 s.
+9. **Akcje:** główny przycisk (CTA, pigułka 62 px, wersaliki), a pod nim przyciski drugorzędne.
+
+## 6. Tarcza (SVG, viewBox −110…110)
+
+- 60 kresek minutowych od promienia 99 do: 80 (co 15 min), 86 (co 5 min), 92 (pozostałe). Grubość 2,6 dla co 5 min, 1,5 dla reszty, zaokrąglone końce.
+- Koło tła o promieniu 66 w kolorze tarczy z przezroczystością 20%.
+- Wycinek koła (promień 66) od godziny 12 zgodnie z ruchem wskazówek: ułamek = min(minuty, 60) / 60. Pełne koło przy 60.
+- Powyżej 60 minut: dodatkowy łuk na promieniu 75 (grubość 5, zaokrąglony) pokazujący minuty ponad 60.
+- Wskazówka: linia od środka do promienia 84 (grubość 4,5), pod nią poświata (grubość 13, przezroczystość 0,22), na końcu wycinka.
+- Środek: koło r=15,5 białe 28% i koło r=10,5 `#ddd7d7`.
+- Kolor tarczy:
+  - kolor projektu w `idle` i `run`;
+  - `#ececee` w przerwie;
+  - `#b4b4b9` dla czasu przerwy ponad plan;
+  - kolor-on w `done`.
+
+## 7. Faza `idle` (ustawianie)
+
+- Tytuł: „Jaki jest twój cel?”. Główny przycisk: „Rozpocznij sesję”.
+- Domyślna długość: 45 min. Zakres 1–180 min.
+- **Przeciąganie wskazówki** (pointer events, kursor grab/grabbing, `touch-action: none`): kąt przelicza się na minuty zaokrąglone do 1, w zakresie 1–60.
+  - Bez przeskoku przez godzinę 12: jeśli poprzednio było ≥ 45, a nowa wartość ≤ 15, ustaw 60. Jeśli poprzednio ≤ 15, a nowa ≥ 45, ustaw 1.
+  - Wartość 0 traktuj jako 60.
+- **Klawiatura** (tarcza z focusem, role slider): strzałki góra i prawo +1 min, dół i lewo −1 min.
+- **„+5”**: do najbliższej wyższej wielokrotności 5 (47 → 50, 45 → 50). **„−5”**: do najbliższej niższej wielokrotności 5, minimum 5 (47 → 45, 45 → 40).
+- **Godzina końca:** pigułka pokazuje „teraz → koniec” (np. „10:44 → 11:29”), godzina końca podkreślona przerywaną linią. Kliknięcie zamienia ją na pole czasu (HH:MM). Enter lub utrata focusu zatwierdza, Esc anuluje.
+  - Godzina wcześniejsza niż teraz oznacza jutro.
+  - Ponad 180 min od teraz: błąd „Maksymalnie 3 godziny od teraz”. Poniżej 1 min: błąd „Za mało czasu, minimum minuta”.
+  - Po zatwierdzeniu długość sesji = sekundy do tej godziny, przeliczane na żywo (czas na tarczy maleje z każdą sekundą, koniec stoi w miejscu).
+  - Blokada końca znika po przeciągnięciu wskazówki, użyciu ±5 lub starcie sesji. Znika też, gdy zostanie mniej niż 60 s, i wtedy wraca poprzednia długość.
+- Format czasu: `mm:ss`, a od godziny `h:mm:ss`. Przy odliczaniu sekundy zaokrąglane w górę.
+- **Spacja** klika główny przycisk w każdej fazie, gdy focus nie jest w polu, przycisku, tarczy ani formularzu. **[zmiana]** Działa tylko w widoku timera.
+
+## 8. Projekty
+
+- **[zmiana]** Maksymalnie **7** projektów. Domyślnie dwa: „Focus Doubler” (niebieski) i „Kanał YouTube” (pomarańczowy).
+- Menu pod pigułką:
+  - wiersz na projekt (kropka, nazwa, ptaszek przy wybranym, ikona ołówka do edycji);
+  - pod listą „+ Nowy projekt”, a przy 7 projektach napis „Maksymalnie 7 projektów”.
+- Kliknięcie projektu wybiera go i zamyka menu. Menu zamyka się kliknięciem poza nim i klawiszem Esc.
+- Formularz projektu (w tym samym menu):
+  - etykieta „Nowy projekt” albo „Edytuj projekt”;
+  - pole nazwy (placeholder „Nazwa projektu”, max 28 znaków);
+  - 8 kolorowych kółek;
+  - przyciski „Usuń” (tylko przy edycji i gdy jest więcej niż 1 projekt), „Anuluj”, „Zapisz”.
+- Reguły formularza:
+  - Kolory zajęte przez inne projekty są wyszarzone i nieklikalne, więc dwa projekty nigdy nie mają tego samego koloru.
+  - Nowy projekt dostaje domyślnie pierwszy wolny kolor i po zapisaniu staje się wybranym.
+  - Pusta nazwa blokuje zapis. Usunięcie wybranego projektu wybiera pierwszy z listy.
+  - **[nowe]** Usunięcie projektu nie kasuje jego wpisów w historii (§14.3).
+
+## 9. Faza `run` (sesja skupienia)
+
+- Start: długość = aktualna długość z `idle`. Zapisane zostają czas startu, czas końca, intencja i wybrany projekt. `pausedTotal = 0`.
+- Tytuł: intencja, a gdy jest pusta, „Skupienie”. Tytuł okna: „mm:ss · nazwa projektu”.
+- Tarcza: wycinek maleje razem z pozostałym czasem. Przeciąganie wyłączone.
+- Pigułka: „start → koniec”. Podczas pauzy: „Pauza · start → przewidywany koniec” (koniec przesuwa się na żywo).
+- „+5” obok czasu dodaje 5 min do sesji, a koniec przesuwa się od razu. „−5” jest niewidoczny, ale zajmuje miejsce, żeby czas został na środku.
+- Główny przycisk: „Pauza” / „Wznów”. Wznowienie przesuwa koniec o długość pauzy. **[nowe]** Długość pauzy dolicza się do `pausedTotal`.
+- „Zakończ wcześniej i zapisz” kończy sesję teraz i zapisuje faktycznie przepracowany czas. Dalej wszystko jak przy normalnym końcu (faza `done`).
+- „Przerwij bez zapisu”: pierwsze kliknięcie zmienia napis na „Kliknij jeszcze raz, by przerwać” na 3 s. Drugie kliknięcie w tym czasie wraca do `idle` bez zapisu sesji i bez kropki.
+- Gdy czas dojdzie do zera, sesja się kończy (§11).
+
+## 10. Przypomnienia o skupieniu (dźwięk misy)
+
+- Ustawienie pod ikoną dzwonka. Okienko zawiera:
+  - etykietę „Przypomnienie o skupieniu”;
+  - listę „Wyłączone / co 5 min / co 10 min / co 15 min / co 20 min / co 25 min” (domyślnie co 10 min);
+  - przycisk „Odsłuchaj dźwięk misy”;
+  - notkę „Gra tylko w trakcie sesji. Pomija pauzę, przerwę i ostatnie 2 minuty sesji.”.
+
+  Okienko zamyka się kliknięciem poza nim i klawiszem Esc. Nie jest dostępne w `done`.
+- Gdy przypomnienia są wyłączone, dzwonek jest przygaszony (przezroczystość 0,45). Podpowiedź: „Przypomnienie co N min” albo „Przypomnienia wyłączone”.
+- Logika (tylko w `run`, nie w pauzie):
+  - przepracowany czas = długość sesji − pozostały czas;
+  - przy przekroczeniu każdej kolejnej wielokrotności odstępu (10, 20, 30 min…) gra dźwięk, ale tylko jeśli od tej wielokrotności minęło mniej niż 60 s (bez zaległych dzwonków po uśpieniu) i do końca sesji zostały co najmniej 2 min;
+  - licznik przypomnień zeruje się przy starcie sesji.
+- Dźwięk misy: cztery sinusy grane razem, start z narastaniem liniowym 0,06 s do szczytu 0,16 × amplituda, potem wykładnicze wygaszanie:
+  - 392 Hz, amplituda 1, wygaszanie 4,2 s;
+  - 394,6 Hz, amplituda 0,7, wygaszanie 4,2 s (razem z poprzednim daje powolne falowanie);
+  - 1062,3 Hz (392 × 2,71), amplituda 0,22, wygaszanie 2,6 s;
+  - 2116,8 Hz (392 × 5,4), amplituda 0,06, wygaszanie 1,4 s.
+
+## 11. Koniec sesji i faza `done`
+
+- Na koniec sesji:
+  - **[zmiana]** sesja zapisuje się jako wpis `focus` w historii (§14.2);
+  - zapala się kropka;
+  - gra dzwonek końcowy;
+  - tło zmienia się na kolor projektu;
+  - ekran trzykrotnie delikatnie miga (biała nakładka 0 → 22% → 0, 1,6 s, 3 razy).
+- Dzwonek końcowy: trzy sinusy 660, 880, 1320 Hz, kolejno co 0,18 s, narastanie 0,02 s do 0,22, wygaszanie ok. 1,2 s.
+- Tytuł: „Sesja zakończona”. Tarcza: pełne koło w kolorze-on, bez wskazówki.
+- Zegar tyka dalej: czas = długość sesji + czas od końca (rośnie). Czas ponad plan pokazuje łuk na promieniu 75 (pełny obwód = 60 min).
+- Pigułka: przez pierwszą minutę „Koniec o HH:MM”, potem „Plan N min · +mm:ss ponad plan”. Tytuł okna: „✓ Sesja zakończona”, potem „✓ +mm:ss ponad plan”.
+- Ekran czeka bez limitu czasu, nic nie dzieje się automatycznie.
+- Akcje:
+  - główny przycisk: „Przerwa 5 min” (biały przycisk z tekstem w kolorze projektu) przechodzi do fazy `break`;
+  - „+5 min skupienia”: **[zmiana]** usuwa wpis tej sesji z historii, dolicza czas ponad plan + 5 min i wraca do `run` z końcem za 5 min od teraz. Sesja zapisze się raz, przy ostatecznym końcu, z całym czasem;
+  - „Pomiń przerwę” przechodzi do `idle`.
+- Czas ponad plan nie wlicza się do zapisu, jeśli użytkownik przejdzie do przerwy albo ją pominie (liczy się tylko przy „+5 min skupienia”).
+
+## 12. Faza `break` (przerwa)
+
+- Wejście: przez „Przerwa 5 min” albo przycisk kubka w `idle`. Zawsze 5 minut.
+- Tytuł: „Przerwa”. Tło `#48484b`, tarcza `#ececee`, odliczanie w dół, pigułka „Przerwa do HH:MM”, tytuł okna „Przerwa mm:ss”.
+- „+5 min przerwy” przedłuża przerwę o 5 min i pozwala dzwonkowi zagrać ponownie. Jeśli przerwa już trwa ponad plan, 5 min liczy się od zaokrąglonego w górę czasu, który już minął.
+- Po dojściu do zera:
+  - dzwonek końcowy gra raz;
+  - zegar liczy dalej łączny czas przerwy w górę (5:01, 6:00…);
+  - wycinek tarczy w `#b4b4b9` pokazuje czas ponad plan;
+  - pigułka: „Plan N min · ponad plan +mm:ss”;
+  - tytuł okna: „Przerwa +mm:ss”.
+- Główny przycisk: „Zacznij nową sesję” (jasny, `#f0f0f2` z ciemnym tekstem) przechodzi do `idle`, intencja zostaje w polu. **[nowe]** Przerwa zapisuje się wtedy jako wpis `break` (§14.2).
+
+## 13. Kropki i podsumowanie dnia
+
+- Liczba kropek = max(8, liczba sesji dzisiaj). Każda sesja to kropka w kolorze jej projektu, puste kropki mają kolor `#5a5a5f`. W `done` zapalone kropki są w kolorze-on, a puste półprzezroczyste.
+- Liczą się wszystkie projekty razem.
+- **[zmiana]** Kropki i podsumowanie są liczone z historii: wpisy `focus` ze startem dzisiaj (lokalna data), także dodane ręcznie. Zerują się same po północy, bo zmienia się „dziś”.
+- Kliknięcie kropek pokazuje lub ukrywa linię „Dziś: K sesja/sesje/sesji · H h M min”. Czas liczony jest jak suma dnia w kalendarzu (§14.1).
+- **[zmiana]** Bez przycisku „Wyzeruj”: pomyłki poprawia się w kalendarzu.
+- Odmiana: 1 sesja; 2–4 sesje (poza 12–14); pozostałe sesji.
+
+---
+
+# Część B — Historia i kalendarz
+
+## 14. Historia
+
+### 14.1 Model wpisu
+
+```ts
+type EntryKind = 'focus' | 'break';
+
+interface Entry {
+  id: string;              // crypto.randomUUID()
+  kind: EntryKind;
+  start: number;           // ms epoch
+  end: number;             // ms epoch, end > start
+  pausedMs: number;        // pauses inside [start, end]; 0 for breaks and manual entries
+  projectId: string | null;   // null for breaks
+  projectName: string;     // snapshot, '' for breaks
+  projectColor: string;    // snapshot, '' for breaks
+  intent: string;          // may be empty, max 80 chars
+  source: 'timer' | 'manual';
+  createdAt: number;
+  updatedAt: number;
+}
+```
+
+- IndexedDB: baza `satisfaction`, magazyn `entries` (`keyPath: 'id'`), indeks `start`.
+- **Czas pracy wpisu** = `end − start − pausedMs`. Wszystkie sumy liczone są w sekundach. Etykiety zaokrąglają do pełnych minut, minimum „1 min”.
+- **Wpis na przełomie dni (lub zakresu)** liczy się do każdego dnia proporcjonalnie do części, która na niego przypada. W kalendarzu rysowany jest w obu kolumnach.
+- Maksymalna długość wpisu to 12 h (walidacja przy edycji, zapas przy zapytaniach po zakresie).
+
+### 14.2 Kiedy powstają i zmieniają się wpisy
+
+| Zdarzenie | Efekt w historii |
+|---|---|
+| Sesja dochodzi do zera | nowy wpis `focus`: `start = runStart`, `end = runEnd`, `pausedMs = pausedTotal`; `doneEntryId` = jego id |
+| „Zakończ wcześniej i zapisz” | jak wyżej, ale `end = teraz` |
+| Sesja minęła, gdy aplikacja była zamknięta | wpis z `end = runEnd` (nie czas otwarcia) |
+| „+5 min skupienia” w `done` | wpis `doneEntryId` zostaje usunięty (brak wpisu = nic nie robi). Sesja wraca do `run` z tym samym `runStart` i `pausedTotal`. Na końcu powstaje jeden wpis obejmujący całość |
+| „Przerwij bez zapisu” | brak wpisu |
+| „Zacznij nową sesję” (wyjście z przerwy) | nowy wpis `break`: `start = brkStart`, `end = min(teraz, brkStart + 60 min)` |
+| „Pomiń przerwę” | brak wpisu |
+| Czas ponad plan w `done`, bez „+5” | nie trafia do historii |
+
+Jeśli zapis do IndexedDB się nie uda, w linii błędu pojawia się „Nie udało się zapisać sesji”. Faza zmienia się mimo to.
+
+### 14.3 Projekt we wpisie
+
+- Wyświetlana nazwa i kolor wpisu to **aktualna** nazwa i kolor projektu `projectId`, jeśli projekt istnieje. Zmiana nazwy lub koloru projektu zmienia więc też historię.
+- Przy usunięciu projektu jego wpisy dostają w snapshotach aktualną nazwę i kolor, a dalej wyświetlają się ze snapshotu. Sumy grupują je osobno, z nazwą projektu.
+- Kolor usuniętego projektu może dostać nowy projekt. Stare wpisy zachowują ten kolor (świadomy kompromis do v2, gdzie zamiast usuwania będzie archiwizacja).
+
+### 14.4 Trwałość
+
+- Przy pierwszym uruchomieniu aplikacja wywołuje `navigator.storage.persist()`, żeby przeglądarka nie czyściła danych.
+- Kopia zapasowa: eksport i import (§16).
+
+## 15. Kalendarz
+
+### 15.1 Nawigacja
+
+- Kalendarz to osobny ekran na całą szerokość okna. Otwiera go przycisk kalendarza w nagłówku timera (§5).
+- Timer działa dalej w tle: tytuł okna, dźwięki i zapisy działają niezależnie od widoku.
+- Pasek górny:
+  - przycisk „← Timer”, a gdy trwa sesja lub przerwa, obok kropka koloru i bieżący czas (`mm:ss`);
+  - przełącznik „Dzień / Tydzień / Miesiąc”;
+  - „‹”, „Dziś”, „›”;
+  - etykieta zakresu (np. „8–14 grudnia 2026”, „Grudzień 2026”, „poniedziałek, 8 grudnia”);
+  - przycisk „+”.
+- Esc zamyka panel edycji.
+
+### 15.2 Widok dnia i tygodnia
+
+- Oś godzin 00:00–24:00, wysokość godziny 48 px (w widoku dnia 64 px), poziome linie co godzinę.
+- Tydzień to 7 kolumn pon–niedz. Nagłówek kolumny ma postać „pon 8”, dzisiejsza kolumna jest wyróżniona.
+- **Linia „teraz”:** czerwona (`#e5484d`) z etykietą `HH:MM` na osi. Tylko w kolumnie dzisiejszej, odświeżana razem z timerem.
+- Początkowe przewinięcie: wcześniejsza z godzin „teraz − 2 h” i „start pierwszego wpisu w zakresie”. Bez wpisów i poza dniem dzisiejszym przewinięcie do 07:00.
+- **Blok sesji** (wzór: zrzut z Session):
+  - tło w kolorze projektu, tekst biały albo `#1d1d1f` według reguły luminancji (§4);
+  - zawartość od góry: godzina startu, intencja (pusta → „Skupienie”), nazwa projektu (przygaszona), w prawym dolnym rogu czas pracy („33 min”, „1 h 05 min”);
+  - przy małej wysokości kolejne linie znikają od dołu, tekst ucinany wielokropkiem;
+  - minimalna wysokość 18 px, odstęp 2 px między sąsiednimi blokami.
+- **Blok przerwy:** szary (`#5a5a5f`) z napisem „Przerwa” i długością.
+- **Trwająca sesja:** od `runStart` do „teraz” pełny blok, od „teraz” do przewidywanego końca blok w paski (kolor projektu, przezroczystość 45%). W pauzie część „do teraz” jest pełna, a koniec przesuwa się na żywo.
+- **Trwająca przerwa:** tak samo, tylko na szaro. Po przekroczeniu planu jest tylko pełna część do „teraz”.
+- Kliknięcie trwającej sesji lub przerwy przenosi do widoku timera (nie da się ich edytować).
+- **Podsumowanie** (panel z prawej, przy oknie < 900 px nad siatką):
+  - „Razem: 18 h 40 min · 23 sesje” (tylko wpisy `focus`, odmiana jak w §13);
+  - lista projektów posortowana malejąco po czasie: kropka, nazwa, czas, pasek proporcjonalny do największego;
+  - na końcu szara linia „Przerwy: 2 h 10 min”;
+  - bez wpisów: „Brak sesji w tym okresie”;
+  - na dole panelu przyciski kopii zapasowej (§16).
+- Przy oknie < 720 px kolumny tygodnia mają min. 72 px szerokości, a siatka przewija się w poziomie.
+
+### 15.3 Widok miesiąca
+
+- Siatka 7 × 5–6 tygodni pon–niedz. Dni spoza miesiąca są przygaszone, dzisiejszy obrysowany.
+- Komórka dnia: numer dnia, suma czasu pracy („4 h 20 min”) i poziomy pasek podzielony na kolory projektów proporcjonalnie do czasu. Dzień bez sesji jest pusty.
+- Kliknięcie dnia otwiera widok dnia dla tej daty.
+- Podsumowanie wygląda jak w §15.2, dla całego miesiąca.
+
+### 15.4 Panel edycji
+
+- Okno dialogowe (`<dialog>`), wyśrodkowane. Tytuł: „Nowy wpis”, „Edytuj sesję” albo „Edytuj przerwę”.
+- Pola:
+  - **Rodzaj** (tylko przy nowym wpisie): „Sesja” / „Przerwa”, domyślnie Sesja;
+  - **Projekt** (tylko sesja): lista aktywnych projektów (kropka + nazwa). Dla wpisu usuniętego projektu dochodzi pozycja „Nazwa (usunięty)”;
+  - **Intencja** (tylko sesja): placeholder „Intencja”, max 80 znaków;
+  - **Data**, **Start**, **Koniec** (`HH:MM`). Koniec wcześniejszy niż start oznacza następny dzień.
+- Domyślne wartości dla „+”: data oglądanego dnia (w widoku tygodnia i miesiąca dziś). Dla dziś koniec = teraz zaokrąglone w dół do 5 min, a start = koniec − 25 min. Dla innego dnia 09:00–09:25. Projekt = aktualnie wybrany w timerze.
+- Zmiana startu lub końca ustawia `pausedMs = 0`.
+- Walidacja (komunikat pod polami, zapis zablokowany):
+  - „Koniec musi być po starcie”;
+  - „Wpis nie może kończyć się w przyszłości”;
+  - „Maksymalnie 12 godzin”;
+  - „Wpis nachodzi na inny (HH:MM–HH:MM)”. Nakładanie sprawdzane jest względem wszystkich wpisów oraz trwającej sesji lub przerwy. Dzięki temu bloki nigdy się nie nakładają i układ nie potrzebuje kolumn.
+- Przyciski:
+  - „Usuń” (tylko edycja): pierwsze kliknięcie zmienia napis na „Kliknij jeszcze raz, by usunąć” na 3 s;
+  - „Anuluj”;
+  - „Zapisz”.
+
+  Esc to Anuluj, Enter to Zapisz.
+
+## 16. Kopia zapasowa (eksport i import)
+
+- Na dole panelu podsumowania w kalendarzu są dwa przyciski tekstowe: „Eksportuj kopię” i „Importuj kopię”.
+- **Eksport:** pobiera plik `satisfaction-kopia-RRRR-MM-DD.json` o treści `{ app: 'satisfaction', version: 1, exportedAt, state, entries }`, gdzie `state` to stan z §18, a `entries` to wszystkie wpisy.
+- **Import:**
+  1. Wybór pliku (`accept=".json"`).
+  2. Walidacja: `app` i `version` oraz poprawność każdego wpisu i stanu. Błąd: „To nie jest poprawny plik kopii Satisfaction”.
+  3. Dostępny tylko w `idle`. W innej fazie błąd: „Zakończ sesję lub przerwę przed importem”.
+  4. Okno potwierdzenia z tekstem „Import zastąpi wszystkie obecne dane (N wpisów) kopią z DD.MM.RRRR (M wpisów).” i przyciskami „Anuluj” / „Zastąp dane”.
+  5. Zastąpienie wpisów w jednej transakcji IndexedDB, potem zastąpienie stanu (z fazą wymuszoną na `idle`). Jeśli transakcja się nie uda, nic się nie zmienia, a w linii błędu pojawia się „Import nie powiódł się, dane bez zmian”.
+
+---
+
+# Część C — Technika
+
+## 17. PWA
+
+### 17.1 Instalacja i offline
+
+- `manifest.webmanifest`: `name` i `short_name` „Satisfaction”, `display: standalone`, `background_color` i `theme_color` `#29292b`, `lang: pl`, ikony 192, 512, 512 maskable i `apple-touch-icon`.
+- `sw.js` (bez bibliotek):
+  - nawigacja: network-first z fallbackiem do zapisanego `index.html`;
+  - zasoby z hashem z `/assets/`: cache-first;
+  - nowa wersja przejmuje kontrolę przy następnym uruchomieniu.
+- Po pierwszym załadowaniu aplikacja działa w pełni offline.
+- Żadnych zewnętrznych zapytań: bez fontów z sieci, CDN ani analityki.
+
+### 17.2 Dźwięki w tle
+
+Chrome dławi timery w ukrytych lub zasłoniętych oknach (nawet do 1 odświeżenia na minutę). Dzwonek końca mógłby się więc spóźnić o minutę.
+
+- **Rozwiązanie:** dzwonek końca sesji, dzwonek końca przerwy i dźwięki misy są **planowane z wyprzedzeniem** w `AudioContext` (`osc.start(ctx.currentTime + delay)`). Plan przelicza się przy starcie, wznowieniu, „+5”, pauzie, przerwaniu, wcześniejszym zakończeniu, wejściu w przerwę, „+5 min przerwy” i zmianie ustawienia przypomnień.
+- Zmiana fazy i zapis wpisu dzieją się przy najbliższym odświeżeniu lub powrocie do okna. Czas we wpisie pochodzi z `runEnd`, więc dane są poprawne niezależnie od opóźnienia.
+- Reguły przypomnień z §10 obowiązują nadal. Planowanie z wyprzedzeniem eliminuje zaległe dzwonki z definicji.
+
+## 18. Stan zapisywany w `localStorage`
+
+Klucz `satisfaction.state.v1`, zapisywany w całości po każdej zmianie. Względem artefaktu usunięte są `day`, `log` i `logIdx`.
+
+```ts
+interface AppState {
+  projects: { id: string; name: string; color: string }[];  // max 7
+  pid: string;                 // selected project id
+  dur: number;                 // seconds, last manual duration (default 2700)
+  endLock: number | null;      // locked end timestamp in idle
+  phase: 'idle' | 'run' | 'done' | 'break';
+  intent: string;
+  runStart: number | null;
+  runEnd: number | null;
+  paused: number | null;       // pause start timestamp
+  pausedTotal: number;         // ms, sum of finished pauses in this run   [new]
+  planned: number;             // seconds
+  doneAt: number | null;
+  doneEntryId: string | null;  // entry written at session end           [new, replaces logIdx]
+  brkStart: number | null;
+  brkLen: number;              // seconds
+  brkRang: boolean;
+  remEvery: number;            // minutes, 0 = off (default 10)
+  remN: number;
+  calView: 'day' | 'week' | 'month';  // last calendar view (default 'week')   [new]
+}
+```
+
+Klucz ma wersję. Zmiana struktury po pierwszym codziennym użyciu wymaga migracji.
+
+## 19. Stack
+
+| Element | Wybór |
+|---|---|
+| Build | Vite 7 |
+| UI | React 19 + TypeScript 5 (`strict`) |
+| Stan | czysta logika w `src/domain` (funkcje `(state, action, now) → state`), React przez `useSyncExternalStore`; bez Zustanda |
+| IndexedDB | `idb` (mały wrapper) |
+| Style | zwykły CSS + zmienne CSS (tokeny z §4), bez frameworka |
+| Daty | `Intl.DateTimeFormat('pl-PL')` + własne helpery, bez biblioteki dat |
+| Testy | Vitest + `fake-indexeddb` |
+
+## 20. Komendy, struktura, styl kodu
+
+```
+npm run dev         # vite
+npm run build       # tsc -b && vite build
+npm run preview     # vite preview (test PWA i offline na buildzie)
+npm test            # vitest run
+npm run test:watch  # vitest
+npm run typecheck   # tsc -b --noEmit
+```
+
+```
+src/
+  main.tsx, App.tsx        → wejście, przełączanie Timer / Kalendarz, rejestracja SW
+  domain/                  → czysta logika bez DOM: timerMachine, reminders, projects,
+                             entries (walidacja, nakładanie), aggregate (sumy), calendarLayout,
+                             backup (walidacja kopii), format (mm:ss, „1 h 05 min”, odmiana)
+  storage/                 → appState (localStorage), entriesDb (IndexedDB)
+  audio/                   → synteza misy i dzwonka, planowanie w AudioContext
+  ui/timer/                → Dial, TimeRow, ProjectPill/Menu, ReminderPopover, Dots, Actions
+  ui/calendar/             → CalendarScreen, TimeGrid, MonthGrid, EntryBlock, Summary, EntryDialog
+  styles/                  → tokens.css, timer.css, calendar.css
+public/                    → manifest.webmanifest, sw.js, ikony
+docs/specs/                → ta specyfikacja
+```
+
+Testy leżą obok kodu jako `*.test.ts`. Czas zawsze trafia do logiki jako argument `now`, więc testy nie zależą od zegara:
+
+```ts
+export function workedSeconds(entry: Entry): number {
+  return Math.max(0, (entry.end - entry.start - entry.pausedMs) / 1000);
+}
+
+export function finishRun(state: AppState, now: number): { state: AppState; entry: Entry } {
+  const end = Math.min(now, state.runEnd!);
+  const entry = makeFocusEntry(state, end, now);
+  return { state: { ...state, phase: 'done', doneAt: end, doneEntryId: entry.id }, entry };
+}
+```
+
+## 21. Testy
+
+- **Jednostkowe (Vitest), obowiązkowe dla `src/domain`:**
+  - przejścia faz i wpisy z tabeli §14.2;
+  - logika „+5” i „−5”, przeciąganie i blokada końca z §7;
+  - przypomnienia z §10;
+  - sumy (w tym wpisy przez północ i pauzy);
+  - walidacja i nakładanie z §15.4;
+  - układ bloków;
+  - walidacja kopii z §16;
+  - formaty i odmiana.
+- **Integracyjne:** `entriesDb` na `fake-indexeddb` (zapis, zapytanie po zakresie, usuwanie, snapshot po usunięciu projektu, import w jednej transakcji).
+- **UI:** w MVP ręczna lista kontrolna z §22 sprawdzana w przeglądarce. Bez Playwrighta (Deferred).
+
+## 22. Kryteria sukcesu
+
+1. Timer zachowuje się zgodnie z częścią A (§3–§13).
+2. Zakończona sesja pojawia się w kalendarzu w ciągu 1 s, we właściwym miejscu, kolorze i z etykietami z §15.2. Przerwa pojawia się jako szary blok, najwyżej 60 min.
+3. Trwająca sesja i przerwa są widoczne w kalendarzu na żywo (część pełna i paskowana).
+4. Po zamknięciu i ponownym otwarciu aplikacji, także po restarcie Maca, historia jest kompletna, a trwająca sesja lub przerwa wznawia się.
+5. Sumy w widoku dnia, tygodnia i miesiąca równają się sumie czasów pracy wpisów w zakresie (test jednostkowy, w tym przypadek przez północ).
+6. Ręczne dodanie, edycja i usunięcie wpisu działają. Każda reguła walidacji z §15.4 blokuje zapis z właściwym komunikatem.
+7. Można utworzyć maksymalnie 7 projektów. Usunięcie projektu zostawia jego wpisy w kalendarzu i sumach.
+8. Eksport, wyczyszczenie danych przeglądarki i import przywracają identyczną historię i ustawienia.
+9. Aplikacja instaluje się w Chrome jako osobne okno i działa po odłączeniu sieci (przeładowanie w trybie offline).
+10. Sesja 1-minutowa przy oknie schowanym za innym programem na pełnym ekranie: dzwonek gra o czasie (±2 s).
+11. Widok tygodnia i miesiąca przy 5000 wpisów (ok. 3 lata) otwiera się w < 200 ms.
+12. `npm run typecheck` i `npm test` przechodzą.
+
+## 23. Granice, Deferred i decyzje
+
+**Zawsze:**
+- teksty UI dokładnie jak w tej specyfikacji;
+- czas liczony z timestampów;
+- `npm run typecheck && npm test` przed commitem;
+- zmiana zachowania najpierw w specyfikacji, potem w kodzie.
+
+**Najpierw zapytaj:**
+- nowa zależność spoza §19;
+- zmiana modelu danych lub kluczy zapisu po pierwszym codziennym użyciu;
+- odstępstwo od tekstów lub zachowań z części A;
+- wszystko z listy Deferred.
+
+**Nigdy:**
+- wysyłanie danych poza urządzenie;
+- kasowanie historii bez wyraźnej akcji użytkownika;
+- zewnętrzne zasoby w runtime;
+- commitowanie sekretów.
+
+**Poza zakresem (Deferred):**
+
+| Pomysł | Wersja / powód |
+|---|---|
+| Widok projektu: łączny czas od początku, wykres tygodni, lista sesji z intencjami | v2 |
+| Archiwizacja projektów zamiast usuwania | v2 |
+| Rytuał dnia: plan 5 zadań rano, podsumowanie wieczorem, przenoszenie na jutro | v2 |
+| Synchronizacja sesji do Google Calendar (osobny kalendarz) | później, wymaga konta i backendu |
+| Telefon i synchronizacja między urządzeniami | później |
+| Przeciąganie i rozciąganie bloków, dodawanie kliknięciem w pustą godzinę | później |
+| Powiadomienia systemowe na koniec sesji | później, dźwięk wystarcza w MVP |
+| Pokazywanie pauz jako przerw w bloku sesji | później, w MVP blok obejmuje pauzy |
+| Testy E2E (Playwright) | gdy UI się ustabilizuje |
+| Wersja natywna na Maca | daleka przyszłość |
+
+**Rozstrzygnięte decyzje (2026-12-08):**
+
+| # | Pytanie | Decyzja |
+|---|---|---|
+| Q1 | „Wyzeruj” w podsumowaniu dnia | Usunięty. Pomyłki poprawia się w kalendarzu (§13) |
+| Q2 | Zapomniana, bardzo długa przerwa | Zapis najwyżej 60 min, dłuższą można poprawić w edycji (§14.2) |
+| Q3 | Główna przeglądarka | Chrome na macOS (§2) |
+| Q4 | Kopia zapasowa | Eksport i import JSON w MVP (§16) |
