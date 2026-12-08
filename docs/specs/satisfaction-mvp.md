@@ -1,6 +1,6 @@
 # Spec: Satisfaction — MVP (V1)
 
-Status: **zakres potwierdzony, decyzje Q1–Q4 rozstrzygnięte (§23)** · 2026-12-08
+Status: **zakres potwierdzony, decyzje Q1–Q6 rozstrzygnięte (§23)** · 2026-12-08
 
 Jedyna specyfikacja aplikacji. Sekcje 3–13 opisują timer. Ich źródłem jest istniejąca, działająca wersja z artefaktu „Pomodoro Focus”, z wpisanymi zmianami dla Satisfaction (oznaczone **[nowe]** albo **[zmiana]**). Teksty interfejsu w cudzysłowach są obowiązujące co do znaku. Kod, nazwy zmiennych i komentarze po angielsku.
 
@@ -41,7 +41,7 @@ Jedyna specyfikacja aplikacji. Sekcje 3–13 opisują timer. Ich źródłem jest
 - Cztery fazy: `idle` (ustawianie sesji), `run` (sesja skupienia), `done` (sesja zakończona), `break` (przerwa).
 - Czas liczony z timestampów (`Date.now()`), nie z licznika. Odświeżanie widoku co 250 ms.
 - Stan bieżący zapisywany w `localStorage` pod kluczem `satisfaction.state.v1` (zapis w try/catch, model w §18). **[zmiana]** Historia wpisów trafia do IndexedDB (§14).
-- Odświeżenie lub ponowne otwarcie aplikacji wznawia trwającą sesję albo przerwę. Jeśli czas sesji minął, gdy aplikacja była zamknięta, sesja kończy się zaraz po otwarciu.
+- Odświeżenie lub ponowne otwarcie aplikacji wznawia trwającą sesję albo przerwę. Jeśli czas sesji minął, gdy aplikacja była zamknięta, sesja kończy się zaraz po otwarciu. To samo dotyczy pauzy, która w tym czasie przekroczyła 60 min (§9).
 - Dźwięki generowane syntezą (Web Audio API, bez plików audio). AudioContext tworzony przy pierwszym kliknięciu (start sesji, przerwa, odsłuch dźwięku), bo przeglądarki blokują dźwięk bez interakcji. **[zmiana]** Dźwięki są planowane z wyprzedzeniem (§17.2).
 - Tytuł okna pokazuje stan (szczegóły przy fazach). W `idle`: „Satisfaction”.
 
@@ -135,6 +135,13 @@ Jedyna specyfikacja aplikacji. Sekcje 3–13 opisują timer. Ich źródłem jest
 - Pigułka: „start → koniec”. Podczas pauzy: „Pauza · start → przewidywany koniec” (koniec przesuwa się na żywo).
 - „+5” obok czasu dodaje 5 min do sesji, a koniec przesuwa się od razu. „−5” jest niewidoczny, ale zajmuje miejsce, żeby czas został na środku.
 - Główny przycisk: „Pauza” / „Wznów”. Wznowienie przesuwa koniec o długość pauzy. **[nowe]** Długość pauzy dolicza się do `pausedTotal`.
+- **[nowe]** Pauza trwa najwyżej 60 min. Gdy pojedyncza pauza dojdzie do 60 min, sesja kończy się sama:
+  - zapisuje się jako wpis `focus` z `end` = początek tej pauzy (`paused`), więc przepracowany czas się nie zmienia;
+  - zapala się kropka;
+  - aplikacja przechodzi od razu do `idle`, bez dzwonka i migania, intencja zostaje w polu;
+  - linia błędu pokazuje „Sesja zapisana automatycznie po godzinie pauzy”.
+
+  Dzięki temu wpis z timera nigdy nie przekracza 12 h (§14.1).
 - „Zakończ wcześniej i zapisz” kończy sesję teraz i zapisuje faktycznie przepracowany czas. Dalej wszystko jak przy normalnym końcu (faza `done`).
 - „Przerwij bez zapisu”: pierwsze kliknięcie zmienia napis na „Kliknij jeszcze raz, by przerwać” na 3 s. Drugie kliknięcie w tym czasie wraca do `idle` bez zapisu sesji i bez kropki.
 - Gdy czas dojdzie do zera, sesja się kończy (§11).
@@ -239,6 +246,7 @@ interface Entry {
 | Sesja dochodzi do zera | nowy wpis `focus`: `start = runStart`, `end = runEnd`, `pausedMs = pausedTotal`; `doneEntryId` = jego id |
 | „Zakończ wcześniej i zapisz” | jak wyżej, ale `end = teraz` |
 | Sesja minęła, gdy aplikacja była zamknięta | wpis z `end = runEnd` (nie czas otwarcia) |
+| Pauza dochodzi do 60 min (także przy zamkniętej aplikacji) | nowy wpis `focus`: `start = runStart`, `end = paused`, `pausedMs = pausedTotal`; faza `idle`, `doneEntryId = null` (§9) |
 | „+5 min skupienia” w `done` | wpis `doneEntryId` zostaje usunięty (brak wpisu = nic nie robi). Sesja wraca do `run` z tym samym `runStart` i `pausedTotal`. Na końcu powstaje jeden wpis obejmujący całość |
 | „Przerwij bez zapisu” | brak wpisu |
 | „Zacznij nową sesję” (wyjście z przerwy) | nowy wpis `break`: `start = brkStart`, `end = min(teraz, brkStart + 60 min)` |
@@ -316,7 +324,7 @@ Jeśli zapis do IndexedDB się nie uda, w linii błędu pojawia się „Nie uda�
   - „Koniec musi być po starcie”;
   - „Wpis nie może kończyć się w przyszłości”;
   - „Maksymalnie 12 godzin”;
-  - „Wpis nachodzi na inny (HH:MM–HH:MM)”. Nakładanie sprawdzane jest względem wszystkich wpisów oraz trwającej sesji lub przerwy. Dzięki temu bloki nigdy się nie nakładają i układ nie potrzebuje kolumn.
+  - „Wpis nachodzi na inny (HH:MM–HH:MM)”. Nakładanie sprawdzane jest względem wszystkich wpisów oraz trwającej sesji lub przerwy. W fazie `done` zajęty jest cały zakres od `runStart` do „teraz”, bo „+5 min skupienia” odtwarza wpis od `runStart` (§14.2). Dzięki temu bloki nigdy się nie nakładają i układ nie potrzebuje kolumn.
 - Przyciski:
   - „Usuń” (tylko edycja): pierwsze kliknięcie zmienia napis na „Kliknij jeszcze raz, by usunąć” na 3 s;
   - „Anuluj”;
@@ -444,11 +452,11 @@ export function finishRun(state: AppState, now: number): { state: AppState; entr
 ## 21. Testy
 
 - **Jednostkowe (Vitest), obowiązkowe dla `src/domain`:**
-  - przejścia faz i wpisy z tabeli §14.2;
+  - przejścia faz i wpisy z tabeli §14.2, w tym automatyczny koniec po 60 min pauzy (także po ponownym otwarciu);
   - logika „+5” i „−5”, przeciąganie i blokada końca z §7;
   - przypomnienia z §10;
   - sumy (w tym wpisy przez północ i pauzy);
-  - walidacja i nakładanie z §15.4;
+  - walidacja i nakładanie z §15.4, w tym zakres zajęty w fazie `done`;
   - układ bloków;
   - walidacja kopii z §16;
   - formaty i odmiana.
@@ -513,3 +521,5 @@ export function finishRun(state: AppState, now: number): { state: AppState; entr
 | Q2 | Zapomniana, bardzo długa przerwa | Zapis najwyżej 60 min, dłuższą można poprawić w edycji (§14.2) |
 | Q3 | Główna przeglądarka | Chrome na macOS (§2) |
 | Q4 | Kopia zapasowa | Eksport i import JSON w MVP (§16) |
+| Q5 | Pauza przez noc dawała wpis dłuższy niż 12 h | Pauza najwyżej 60 min, potem sesja zapisuje się sama z końcem w chwili pauzy i wraca do `idle` (§9, §14.2) |
+| Q6 | Ręczny wpis w fazie `done` mógł nachodzić na sesję po „+5 min skupienia” | W `done` zakres od `runStart` do „teraz” jest zajęty przy walidacji (§15.4) |
