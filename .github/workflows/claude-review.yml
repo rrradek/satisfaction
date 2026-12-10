@@ -69,6 +69,7 @@ jobs:
           exit 1
 
       - name: Card → Code review
+        continue-on-error: true   # the board is bookkeeping; never block the work on it
         env:
           GH_TOKEN: ${{ secrets.PROJECT_TOKEN }}
           ISSUE: ${{ steps.prep.outputs.issue }}
@@ -164,7 +165,7 @@ jobs:
         run: |
           set -euo pipefail
           OPS="$RUNNER_TEMP/ops"
-          card() { GH_TOKEN="$PROJECT_TOKEN" bash "$OPS/project-status.sh" "$ISSUE" "$1"; }
+          card() { GH_TOKEN="$PROJECT_TOKEN" bash "$OPS/project-status.sh" "$ISSUE" "$1" || echo "::warning::could not move the card to $1"; }
           say()  { gh pr comment "$PR" --repo "$REPO" --body "$1" >/dev/null; }
           stop_for_human() {
             gh pr edit "$PR" --repo "$REPO" --add-label needs-human >/dev/null

@@ -97,6 +97,7 @@ jobs:
 
       - name: Card → Agent working
         if: steps.prep.outputs.skip == 'false' && steps.ctx.outputs.issue != ''
+        continue-on-error: true   # the board is bookkeeping; never block the work on it
         env:
           GH_TOKEN: ${{ secrets.PROJECT_TOKEN }}
           ISSUE: ${{ steps.ctx.outputs.issue }}
@@ -158,7 +159,7 @@ jobs:
         run: |
           set -euo pipefail
           OPS="$RUNNER_TEMP/ops"
-          card() { [ -z "$ISSUE" ] || GH_TOKEN="$PROJECT_TOKEN" bash "$OPS/project-status.sh" "$ISSUE" "$1"; }
+          card() { [ -z "$ISSUE" ] || GH_TOKEN="$PROJECT_TOKEN" bash "$OPS/project-status.sh" "$ISSUE" "$1" || echo "::warning::could not move the card to $1"; }
           say()  { gh pr comment "$PR" --repo "$REPO" --body "$1" >/dev/null; }
           status=$(printf '%s' "${RESULT:-}" | jq -r '.status // empty' 2>/dev/null || true)
           summary=$(printf '%s' "${RESULT:-}" | jq -r '.summary // empty' 2>/dev/null || true)
