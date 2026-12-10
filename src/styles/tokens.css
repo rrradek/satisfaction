@@ -1,0 +1,124 @@
+/* Design tokens from spec §4. Keep values in sync with docs/specs/satisfaction-mvp.md. */
+:root {
+  /* Base (idle / run) */
+  --color-bg: #29292b;
+  --color-surface: #313134;
+  --color-border: #4a4a4e;
+  --color-text: #f2f2f3;
+  --color-text-secondary: #a1a1a7;
+  --color-dial-ticks: #d6d6da;
+
+  /* Break phase */
+  --color-break-bg: #48484b;
+  --color-break-surface: #525256;
+  --color-break-border: #626267;
+
+  /* Text on light project colors (luminance > 165) */
+  --color-on-light: #1d1d1f;
+
+  /* Misc */
+  --color-error: #ffb1b4;
+
+  /* Project palette (8 colors) */
+  --project-blue: #3a6ee8;
+  --project-green: #22b35e;
+  --project-orange: #f2801f;
+  --project-red: #e5484d;
+  --project-purple: #8b5cf6;
+  --project-yellow: #e3b500;
+  --project-teal: #12a5b5;
+  --project-pink: #e0489a;
+
+  /* Layout */
+  --column-max-width: 460px;
+  --hit-target-min: 44px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  /* Motion */
+  --bg-transition: 0.6s;
+
+  /* System font only; no web fonts (spec §4, §17.1) */
+  --font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', Inter,
+    system-ui, sans-serif;
+
+  color-scheme: dark;
+}
+
+/* Low window: tighter spacing (spec §4) */
+@media (max-height: 640px) {
+  :root {
+    --space-4: 12px;
+    --space-5: 16px;
+    --space-6: 20px;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-family);
+  -webkit-font-smoothing: antialiased;
+  transition: background-color var(--bg-transition) ease;
+}
+
+#root {
+  min-height: 100%;
+}
+
+/* Buttons and click targets: min 44 px and a visible focus (spec §4) */
+button,
+[role='button'],
+[role='slider'],
+input,
+select {
+  min-height: var(--hit-target-min);
+  font: inherit;
+}
+
+button,
+[role='button'] {
+  min-width: var(--hit-target-min);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-text);
+  outline-offset: 2px;
+}
+
+/* App column: max 460 px, centered (spec §3) */
+.app-column {
+  width: 100%;
+  max-width: var(--column-max-width);
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-4);
+}
+
+/* Animations off when the user prefers reduced motion (spec §4) */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
