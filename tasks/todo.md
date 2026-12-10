@@ -4,6 +4,8 @@ Plan: `tasks/plan.md` · Spec: `docs/specs/satisfaction-mvp.md`
 
 Wspólne dla każdego taska (Definition of Done): `npm run typecheck && npm test` przechodzą, teksty UI co do znaku ze specu, czas zawsze z argumentu `now` w domenie, commit dopiero po zielonych testach (§23).
 
+Taski designu (D1–D3) kończą się makietą w `docs/design/` zatwierdzoną przez Radka. Taski UI, które od nich zależą, odtwarzają makietę. Zmiana tekstu lub zachowania wynikająca z designu → najpierw zmiana specu.
+
 ---
 
 ## Faza 1: Fundament
@@ -70,6 +72,26 @@ Wspólne dla każdego taska (Definition of Done): `npm run typecheck && npm test
 
 ---
 
+### Task D1: Design timera
+
+**Description:** Makieta wszystkich stanów ekranu timera jako statyczny HTML na tokenach z §4: `idle`, `run`, `run` w pauzie, `done` (jasny i ciemny kolor projektu), `break` i `break` ponad plan. Do tego menu projektów z formularzem, okienko przypomnień, linia błędu, linia „Dziś”, stan niskiego okna (≤ 640 px) i focus. Ikony w UI (dzwonek, kubek, kalendarz, ołówek, ptaszek, strzałka) jako własne inline SVG, bez bibliotek. Punkt wyjścia: kod i wygląd artefaktu „Pomodoro Focus” (slug `3a3541bd-4b73-474b-a42c-94a7c9749653`, odczyt przez `read_artifact`) oraz §4–§13. Makieta zaczyna od wiernego przeniesienia artefaktu, a dopiero potem dochodzą elementy **[nowe]** (przycisk kalendarza, komunikat po 60 min pauzy). Spec ustala kolory i geometrię tarczy, więc design dotyczy głównie odstępów, skali typografii, przycisków i ikon.
+
+**Acceptance criteria:**
+- [ ] Makieta pokazuje każdy stan z listy, z tekstami co do znaku ze specu
+- [ ] Ikony gotowe jako komponenty SVG do przeniesienia do `src/ui/icons/`
+- [ ] Radek zatwierdził makietę (ewentualne zmiany tekstów/zachowań wpisane najpierw do specu)
+
+**Verification:**
+- [ ] Manual: makieta otwarta w Chrome przy 460 px i przy niskim oknie, porównanie z artefaktem
+
+**Dependencies:** None (warto zrobić przed T1, bo tokeny trafiają do `tokens.css`)
+
+**Files likely touched:** `docs/design/timer.html`, `docs/design/icons.svg` (lub `.tsx`), `docs/design/ref/*`
+
+**Estimated scope:** Medium (1 sesja)
+
+---
+
 ### Task 4: Ekran `idle`: tarcza, czas, ±5, godzina końca, intencja
 
 **Description:** Domena `idle` (§7): przeciąganie kąt → minuty 1–60 bez przeskoku przez 12, klawiatura ±1, „+5”/„−5”, zakres 1–180, blokada końca (`endLock`) z błędami i zwolnieniem < 60 s. UI: `Dial` (SVG §6 w kolorze projektu), `TimeRow`, pigułka „teraz → koniec” z edycją HH:MM (Enter/blur/Esc), linia błędu znikająca po 3,5 s, tytuł „Jaki jest twój cel?”, pole „Intencja” (80 znaków), główny przycisk „Rozpocznij sesję” (na razie bez akcji).
@@ -83,7 +105,7 @@ Wspólne dla każdego taska (Definition of Done): `npm run typecheck && npm test
 - [ ] `npx vitest run src/domain/idle`
 - [ ] Manual: przeciąganie myszą i strzałkami, ±5, edycja godziny końca z oboma błędami
 
-**Dependencies:** T2, T3
+**Dependencies:** T2, T3, D1
 
 **Files likely touched:** `src/domain/idle.ts`, `src/domain/idle.test.ts`, `src/ui/timer/Dial.tsx`, `src/ui/timer/TimeRow.tsx`, `src/ui/timer/TimerScreen.tsx`, `src/styles/timer.css`
 
@@ -94,7 +116,7 @@ Wspólne dla każdego taska (Definition of Done): `npm run typecheck && npm test
 ### Checkpoint 1: Fundament
 - [ ] `npm run typecheck && npm test && npm run build`
 - [ ] Ekran `idle` zgodny z §5–§7; stan przeżywa przeładowanie
-- [ ] Przegląd z Radkiem: wygląd tarczy vs. artefakt
+- [ ] Przegląd z Radkiem: ekran `idle` vs. makieta D1 i artefakt
 
 ---
 
@@ -296,6 +318,26 @@ Wspólne dla każdego taska (Definition of Done): `npm run typecheck && npm test
 
 ---
 
+### Task D2: Ikona aplikacji
+
+**Description:** Ikona „Satisfaction” do Docka, okna PWA i karty przeglądarki. 2–3 kierunki do wyboru (np. motyw tarczy z wycinkiem, motyw skumulowanego czasu), potem dopracowanie wybranego. Źródło jako SVG, eksport do PNG 192, 512, 512 maskable (z bezpiecznym marginesem), `apple-touch-icon` 180 i favicon. Musi być czytelna przy 16–32 px i pasować do ciemnego Docka i jasnego.
+
+**Acceptance criteria:**
+- [ ] Radek wybrał kierunek i zatwierdził finalną wersję
+- [ ] Wszystkie rozmiary wygenerowane z jednego SVG; maskable mieści się w strefie bezpiecznej
+- [ ] Czytelna przy 16 px (favicon) i 512 px
+
+**Verification:**
+- [ ] Manual: podgląd wszystkich rozmiarów obok siebie; maskable sprawdzone w maskable.app lub przez przycięcie do koła
+
+**Dependencies:** None (najlepiej razem z D1, żeby styl ikon był spójny)
+
+**Files likely touched:** `docs/design/icon.svg`, `docs/design/icon-options.html`, `public/icons/*`
+
+**Estimated scope:** Small (pół sesji, może być w tej samej sesji co D1)
+
+---
+
 ### Task 14: PWA: manifest, ikony, `sw.js`, `storage.persist()`
 
 **Description:** `public/manifest.webmanifest` z §17.1, ikony 192/512/512 maskable/apple-touch-icon, `public/sw.js` bez bibliotek (nawigacja network-first z fallbackiem do `index.html`, `/assets/` cache-first, nowa wersja przy następnym uruchomieniu), rejestracja w `main.tsx`, `navigator.storage.persist()` przy pierwszym uruchomieniu.
@@ -309,7 +351,7 @@ Wspólne dla każdego taska (Definition of Done): `npm run typecheck && npm test
 - [ ] `npm run build && npm run preview`
 - [ ] Manual: instalacja, DevTools → Network → Offline → przeładowanie; Lighthouse → Installable
 
-**Dependencies:** T1 (sensownie po T9)
+**Dependencies:** T1, D2 (sensownie po T9)
 
 **Files likely touched:** `public/manifest.webmanifest`, `public/sw.js`, `public/icons/*`, `index.html`, `src/main.tsx`
 
@@ -326,6 +368,28 @@ Wspólne dla każdego taska (Definition of Done): `npm run typecheck && npm test
 
 ## Faza 4: Kalendarz
 
+### Task D3: Design kalendarza
+
+**Description:** Makieta ekranu kalendarza na tokenach z D1, z układem wzorowanym na zrzucie z Session (§2.3): pasek górny, widok tygodnia, dnia i miesiąca, blok sesji w różnych wysokościach (pełny, ucięty, minimalny 18 px), blok przerwy, trwająca sesja (pełna + paskowana) i przerwa, linia „teraz”, panel podsumowania (z prawej i nad siatką < 900 px, pusty stan, przyciski kopii), przewijanie poziome < 720 px. Do tego `EntryDialog` (nowy wpis, edycja sesji, edycja przerwy, komunikat walidacji, potwierdzenie usunięcia) i okno potwierdzenia importu. Dane w makiecie realistyczne (kilka projektów, wpis przez północ).
+
+Wzór: `docs/design/ref/session kalendarz.jpg`. Zrzut pokazuje tylko kolumnę dnia: bloki (godzina, intencja, projekt, czas w rogu), przerwy, czerwoną linię „teraz” z etykietą i paskowaną trwającą sesję. Pasek górny, tydzień, miesiąc, podsumowanie i okna dialogowe trzeba zaprojektować bez wzoru, w tym samym języku. Różnice względem zrzutu rozstrzyga spec: ciemny motyw (§2.3), etykiety „33 min” ze spacją (§15.2), „+” w pasku górnym (§15.1), a nie pływający przycisk.
+
+**Acceptance criteria:**
+- [ ] Makieta pokazuje wszystkie trzy widoki i oba okna dialogowe, z tekstami ze specu
+- [ ] Bloki czytelne przy wszystkich wysokościach i kolorach palety (też żółty)
+- [ ] Radek zatwierdził makietę (zmiany tekstów/zachowań najpierw w specu)
+
+**Verification:**
+- [ ] Manual: makieta w Chrome przy ~1400 px, 900 px i 700 px szerokości, porównanie ze zrzutem z Session
+
+**Dependencies:** D1 (tokeny i ikony)
+
+**Files likely touched:** `docs/design/calendar.html`
+
+**Estimated scope:** Medium–Large (1 sesja; jeśli nie zmieści się, okna dialogowe w drugiej)
+
+---
+
 ### Task 15: Ekran kalendarza i nawigacja
 
 **Description:** Przełączanie Timer / Kalendarz w `App` (timer działa dalej w tle). Przycisk kalendarza w nagłówku timera (`aria-label` „Kalendarz”, kolor-on w `done`). Pasek górny §15.1: „← Timer” z kropką i `mm:ss` gdy trwa sesja/przerwa, „Dzień / Tydzień / Miesiąc” (zapamiętane w `calView`), „‹ Dziś ›”, etykieta zakresu po polsku, „+” (na razie bez akcji). Helpery zakresów (tydzień od poniedziałku, miesiąc 5–6 tygodni).
@@ -339,7 +403,7 @@ Wspólne dla każdego taska (Definition of Done): `npm run typecheck && npm test
 - [ ] `npx vitest run src/domain/calendarRange`
 - [ ] Manual: przełączanie widoków i okresów, powrót do timera w trakcie sesji
 
-**Dependencies:** T13
+**Dependencies:** T13, D3
 
 **Files likely touched:** `src/App.tsx`, `src/ui/calendar/CalendarScreen.tsx`, `src/ui/calendar/TopBar.tsx`, `src/domain/calendarRange.ts`, `src/styles/calendar.css`
 
@@ -434,7 +498,7 @@ Wspólne dla każdego taska (Definition of Done): `npm run typecheck && npm test
 ### Checkpoint 4: Kalendarz
 - [ ] `npm run typecheck && npm test && npm run build`
 - [ ] Kryteria §22 nr 2, 3, 5, 11
-- [ ] Przegląd z Radkiem: układ vs. zrzut z Session
+- [ ] Przegląd z Radkiem: kalendarz vs. makieta D3
 
 ---
 

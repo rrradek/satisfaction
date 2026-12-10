@@ -16,6 +16,7 @@ PWA na Maca (Chrome): timer pomodoro wierny artefaktowi „Pomodoro Focus” (cz
 - **Kalendarz czyta z IndexedDB po zakresie** (indeks `start`, zapas 12 h wstecz) i przelicza układ/sumy w pamięci. Po każdym zapisie wpisu store emituje wersję historii, a kalendarz przeładowuje bieżący zakres (wymóg ≤ 1 s).
 - **Brak nakładania wpisów** (wymuszone walidacją §15.4) → układ bloków to jedna kolumna na dzień, bez algorytmu kolumn.
 - **Vertical slices:** każda faza timera powstaje jako domena (z testami) + UI, więc po każdym tasku aplikacja się uruchamia i coś da się kliknąć.
+- **Design przed UI.** Przed pierwszym taskiem, który buduje dany ekran, jest osobny task designu (D1–D3): makieta w `docs/design/` zatwierdzona przez Radka. Taski UI implementują makietę, a nie projektują w locie. Jeśli design zmienia tekst albo zachowanie, najpierw zmienia się spec (§23).
 
 ## Task List
 
@@ -23,6 +24,7 @@ PWA na Maca (Chrome): timer pomodoro wierny artefaktowi „Pomodoro Focus” (cz
 - [ ] T1: Szkielet projektu i tokeny stylu
 - [ ] T2: Formatowanie czasu i odmiana
 - [ ] T3: Model stanu, `localStorage` i store
+- [ ] **D1: Design timera** (wszystkie fazy, menu, okienka, ikony w UI)
 - [ ] T4: Ekran `idle`: tarcza, czas, ±5, godzina końca, intencja
 
 ### Checkpoint 1: Fundament
@@ -45,6 +47,7 @@ PWA na Maca (Chrome): timer pomodoro wierny artefaktowi „Pomodoro Focus” (cz
 - [ ] T11: Przypomnienia o skupieniu (logika + okienko dzwonka)
 - [ ] T12: Projekty (logika, menu, snapshot przy usunięciu)
 - [ ] T13: Sumy (`aggregate`) i kropki dnia
+- [ ] **D2: Ikona aplikacji**
 - [ ] T14: PWA: manifest, ikony, `sw.js`, `storage.persist()`
 
 ### Checkpoint 3: Timer gotowy do codziennego użycia
@@ -52,6 +55,7 @@ PWA na Maca (Chrome): timer pomodoro wierny artefaktowi „Pomodoro Focus” (cz
 - [ ] **Decyzja z Radkiem:** czy zaczynamy codzienne używanie (od tego momentu zmiany modelu danych wymagają migracji, §18/§23)
 
 ### Faza 4: Kalendarz
+- [ ] **D3: Design kalendarza** (dzień, tydzień, miesiąc, bloki, podsumowanie, okna dialogowe)
 - [ ] T15: Ekran kalendarza i nawigacja
 - [ ] T16: Układ bloków i siatka dnia/tygodnia
 - [ ] T17: Linia „teraz”, trwająca sesja/przerwa, początkowe przewinięcie
@@ -74,18 +78,21 @@ PWA na Maca (Chrome): timer pomodoro wierny artefaktowi „Pomodoro Focus” (cz
 ## Graf zależności (skrót)
 
 ```
-T1 ─┬─ T2 ─┐
-    └─ T3 ─┴─ T4 ─┐
-T1 ── T5 ─────────┼─ T6 ─ T7 ─ T8 ─ T9 ─┬─ T10 ─ T11
-                  │                     ├─ T12
-                  │                     ├─ T13 ─┬─ T15 ─ T16 ─ T17
-                  │                     │       │        └─ T18 ─ T19
-                  │                     └─ T14  └─ T20 ─ T21
-                  └──────────────────────────────── T22 (po T21)
+D1 ───────────┐
+T1 ─┬─ T2 ─┐  │
+    └─ T3 ─┴──┴─ T4 ─┐
+T1 ── T5 ────────────┼─ T6 ─ T7 ─ T8 ─ T9 ─┬─ T10 ─ T11
+                     │                     ├─ T12
+                     │                     ├─ T13 ─┬─ T15 ─ T16 ─ T17     (D3 → T15, T16, T18, T19, T21)
+                     │                     │       │        └─ T18 ─ T19
+                     │                     └─ T14  └─ T20 ─ T21           (D2 → T14)
+                     └──────────────────────────────── T22 (po T21)
 T23 na końcu
 ```
 
 **Równolegle (po Checkpoint 2):** T10→T11, T12, T13, T14 nie dotykają tych samych plików poza `App.tsx`/nagłówkiem timera — da się je robić w osobnych sesjach, jeśli integrację w `App.tsx` zostawi się na koniec. Kalendarz (T15+) wymaga T13 (`aggregate`).
+
+**Design niezależnie od kodu:** D1–D3 nie zależą od żadnego taska kodu, więc można je robić wcześniej albo równolegle (np. D3 w trakcie Fazy 2–3). Wymóg jest tylko jeden: makieta zatwierdzona przed taskiem UI, który z niej korzysta.
 
 ## Risks and Mitigations
 
@@ -101,5 +108,8 @@ T23 na końcu
 ## Open Questions
 
 - **Dzwonek po ponownym otwarciu:** jeśli Chrome nie pozwoli wznowić `AudioContext` bez kliknięcia po przeładowaniu w trakcie sesji, czy akceptujemy brak dzwonka do pierwszego kliknięcia (np. z dyskretną podpowiedzią „Kliknij, by włączyć dźwięk”)? To byłby nowy tekst UI → wymaga zmiany specu.
-- **Ikony PWA:** czy masz gotową grafikę, czy robię prostą ikonę (np. tarcza w kolorze `#3a6ee8` na `#29292b`)?
 - **Kolejność kalendarz vs. codzienne użycie:** plan zakłada, że po Checkpoint 3 zaczynasz używać timera na co dzień, a kalendarz dochodzi później (historia i tak się zbiera). OK?
+
+## Resolved
+
+- **Wzory do designu (2026-12-10):** D1 startuje od artefaktu „Pomodoro Focus” (slug `3a3541bd-4b73-474b-a42c-94a7c9749653`, https://claude.ai/artifact/8BtgQ2Wi3fTYcNp4HXo2NW). D3 korzysta ze zrzutu `docs/design/ref/session kalendarz.jpg`.
