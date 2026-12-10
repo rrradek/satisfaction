@@ -1,0 +1,219 @@
+# Reviewer agent (always Opus): reviews an agent PR against the issue's acceptance
+# criteria, the spec and CLAUDE.md, then decides:
+#   CLEAN                                   → card "Needs you", "Ready to merge"
+#   BLOCKERS, FIX_LOOP_ENABLED, rounds left → next round-N label, "@claude" fix request, card "Agent working"
+#   BLOCKERS otherwise                      → needs-human, card "Needs you"
+# Only PRs from agent/* branches; skips drafts and PRs labeled spec or needs-human.
+name: Claude review
+
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+  id-token: write
+
+concurrency:
+  group: review-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    if: >-
+      vars.AGENTS_ENABLED == 'true' &&
+      github.event.pull_request.draft == false &&
+      startsWith(github.event.pull_request.head.ref, 'agent/') &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      !contains(github.event.pull_request.labels.*.name, 'spec') &&
+      !contains(github.event.pull_request.labels.*.name, 'needs-human')
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      PR: ${{ github.event.pull_request.number }}
+      REPO: ${{ github.repository }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Prepare (issue, round, ops scripts from main)
+        id: prep
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          set -euo pipefail
+          git fetch -q origin "$BASE_REF"
+          # Helper scripts always come from the base branch, never from the PR.
+          mkdir -p "$RUNNER_TEMP/ops"
+          git archive "origin/$BASE_REF" scripts | tar -x -C "$RUNNER_TEMP/ops" --strip-components=1
+          issue=$(bash "$RUNNER_TEMP/ops/pr-issue.sh" "$PR" | head -1)
+          rounds=$(gh pr view "$PR" --repo "$REPO" --json labels --jq '[.labels[].name | select(test("^round-[0-9]+$"))] | length')
+          echo "issue=$issue" >> "$GITHUB_OUTPUT"
+          echo "rounds=$rounds" >> "$GITHUB_OUTPUT"
+          echo "Issue: #${issue:-none}, fix rounds so far: $rounds" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: No linked issue → needs-human
+        if: steps.prep.outputs.issue == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh pr edit "$PR" --repo "$REPO" --add-label needs-human
+          gh pr comment "$PR" --repo "$REPO" --body "🙋 Ten PR nie ma \`Closes #N\`, więc recenzent nie wie, którego zadania dotyczy. Popraw opis PR i zdejmij etykietę \`needs-human\`."
+          exit 1
+
+      - name: Card → Code review
+        env:
+          GH_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+          ISSUE: ${{ steps.prep.outputs.issue }}
+        run: bash "$RUNNER_TEMP/ops/project-status.sh" "$ISSUE" "Code review"
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Run the four checks (results go to the reviewer)
+        id: checks
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          set -uo pipefail
+          npm ci >/dev/null 2>&1 || true
+          ok=true; report=""
+          for c in typecheck lint test build; do
+            if [ "$c" = test ]; then cmd="npm test"; else cmd="npm run $c"; fi
+            if $cmd > "$RUNNER_TEMP/check-$c.log" 2>&1; then report="$report- $c: PASS"$'\n'
+            else ok=false; report="$report- $c: FAIL (last lines below)"$'\n'"$(tail -n 25 "$RUNNER_TEMP/check-$c.log" | sed 's/^/    /')"$'\n'; fi
+          done
+          if bad=$(bash "$RUNNER_TEMP/ops/guard-paths.sh" "origin/$BASE_REF"); then guard="none"; else ok=false; guard=$(printf '%s' "$bad" | tr '\n' ' '); fi
+          report="$report- forbidden paths changed: $guard"
+          { echo "ok=$ok"; echo "guard=$guard"; echo "report<<EOF_REPORT"; printf '%s\n' "$report"; echo "EOF_REPORT"; } >> "$GITHUB_OUTPUT"
+          printf '%s\n' "$report" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Claude reviews the PR
+        id: claude
+        timeout-minutes: 25
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            You are the REVIEWER agent for repository ${{ github.repository }}.
+            Review pull request #${{ github.event.pull_request.number }}, which implements issue
+            #${{ steps.prep.outputs.issue }}. Fix rounds so far: ${{ steps.prep.outputs.rounds }}.
+
+            Read: CLAUDE.md, the issue (`gh issue view ${{ steps.prep.outputs.issue }}`), the spec
+            sections it links (docs/specs/satisfaction-mvp.md), the PR (`gh pr view` and `gh pr diff`)
+            and earlier review comments on it. Do not edit files.
+
+            Automatic checks on the PR head (already run, trust these results):
+            ${{ steps.checks.outputs.report }}
+
+            Judge the PR against, in this order:
+            1. Every acceptance criterion of the issue: met, and covered by a test where testable.
+            2. The spec: behaviour and UI texts character for character; data model; §23 rules.
+            3. CLAUDE.md: scope (only this issue), forbidden actions, code style, time via `now`,
+               no weakened checks (skipped tests, ts-ignore, loosened assertions).
+            4. Correctness bugs and missing edge cases that the spec or criteria imply.
+            A failing automatic check or a changed forbidden path is always a blocker.
+
+            BLOCKER = must be fixed before merge (criterion not met, spec violation, bug, failing
+            check, out-of-scope change). Style preferences and nice-to-haves are NOT blockers:
+            mention them as suggestions. Do not re-raise a point that was already fixed.
+
+            Output:
+            - Inline comments on specific lines with mcp__github_inline_comment__create_inline_comment
+              (prefix each with "Blocker:" or "Suggestion:").
+            - Exactly ONE summary comment via `gh pr comment ${{ github.event.pull_request.number }} --body "..."`,
+              in Polish: short verdict, list of blockers (numbered), list of suggestions, and the
+              acceptance criteria checklist with your assessment. Its LAST line must be exactly
+              `VERDICT: CLEAN` or `VERDICT: BLOCKERS`.
+            - Structured output: `verdict` (same as the last line), `blockers` (each with a short
+              `title` and concrete `fix` instruction, English, with file paths), `summary` (1–2
+              sentences, Polish).
+            Never write "@claude" anywhere.
+          claude_args: >-
+            --model opus
+            --max-turns 40
+            --permission-mode default
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Bash(gh issue view:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*)"
+            --disallowedTools "Edit,Write,NotebookEdit,Bash(git push:*),Bash(git commit:*),Bash(gh pr merge:*),Bash(gh pr review:*),Bash(gh pr close:*),Bash(gh pr edit:*),Bash(gh api:*),Bash(gh label:*),Bash(gh issue edit:*),Bash(gh issue close:*)"
+            --json-schema '{"type":"object","properties":{"verdict":{"type":"string","enum":["CLEAN","BLOCKERS"]},"blockers":{"type":"array","items":{"type":"object","properties":{"title":{"type":"string"},"fix":{"type":"string"}},"required":["title","fix"]}},"summary":{"type":"string"}},"required":["verdict","blockers","summary"]}'
+
+      - name: Decide next step
+        # !cancelled(): a newer push cancels this run (concurrency); the new run decides instead.
+        if: ${{ !cancelled() && steps.prep.outputs.issue != '' && steps.checks.outcome != 'skipped' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PROJECT_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+          ISSUE: ${{ steps.prep.outputs.issue }}
+          ROUNDS: ${{ steps.prep.outputs.rounds }}
+          CHECKS_OK: ${{ steps.checks.outputs.ok }}
+          GUARD: ${{ steps.checks.outputs.guard }}
+          CLAUDE_OUTCOME: ${{ steps.claude.outcome }}
+          RESULT: ${{ steps.claude.outputs.structured_output }}
+          FIX_LOOP_ENABLED: ${{ vars.FIX_LOOP_ENABLED }}
+          MAX_ROUNDS: ${{ vars.MAX_ROUNDS || '3' }}
+        run: |
+          set -euo pipefail
+          OPS="$RUNNER_TEMP/ops"
+          card() { GH_TOKEN="$PROJECT_TOKEN" bash "$OPS/project-status.sh" "$ISSUE" "$1"; }
+          say()  { gh pr comment "$PR" --repo "$REPO" --body "$1" >/dev/null; }
+          stop_for_human() {
+            gh pr edit "$PR" --repo "$REPO" --add-label needs-human >/dev/null
+            gh issue edit "$ISSUE" --repo "$REPO" --add-label needs-human >/dev/null
+            say "🛑 $1
+
+          Karta przeniesiona do **Needs you**. Log: $RUN_URL"
+            card "Needs you"
+          }
+
+          verdict=$(printf '%s' "${RESULT:-}" | jq -r '.verdict // empty' 2>/dev/null || true)
+          if [ "$CLAUDE_OUTCOME" != "success" ] || [ -z "$verdict" ]; then
+            stop_for_human "Recenzja nie zakończyła się poprawnie (błąd, limit tur albo limit subskrypcji). Uruchom ponownie job albo zrecenzuj sam."
+            exit 0
+          fi
+          # Hard facts override the model: failing checks are always blockers.
+          if [ "$CHECKS_OK" != "true" ] && [ "$verdict" = "CLEAN" ]; then
+            verdict=BLOCKERS
+            RESULT=$(printf '%s' "$RESULT" | jq '.blockers += [{"title":"Automatic checks fail","fix":"Make npm run typecheck, lint, test and build pass."}]')
+          fi
+          echo "Verdict: $verdict (checks ok: $CHECKS_OK, rounds: $ROUNDS/$MAX_ROUNDS)" | tee -a "$GITHUB_STEP_SUMMARY"
+
+          if [ "$verdict" = "CLEAN" ]; then
+            say "✅ **Ready to merge.** Recenzent nie znalazł blokerów, sprawdzenia przechodzą. Przejrzyj PR i zmerguj."
+            card "Needs you"
+            exit 0
+          fi
+
+          if [ "$GUARD" != "none" ]; then
+            stop_for_human "Agent zmienił pliki, których nie wolno mu ruszać: \`$GUARD\`. Pętla poprawek zatrzymana."
+            exit 0
+          fi
+          if [ "${FIX_LOOP_ENABLED:-false}" != "true" ]; then
+            stop_for_human "Recenzent znalazł blokery, a pętla poprawek jest wyłączona (\`FIX_LOOP_ENABLED\`)."
+            exit 0
+          fi
+          if [ "$ROUNDS" -ge "$MAX_ROUNDS" ]; then
+            stop_for_human "Recenzent nadal znajduje blokery po $ROUNDS rundach poprawek (limit \`MAX_ROUNDS\` = $MAX_ROUNDS)."
+            exit 0
+          fi
+
+          next=$((ROUNDS + 1))
+          gh label create "round-$next" --repo "$REPO" --color fbca04 --description "Review round $next" >/dev/null 2>&1 || true
+          gh pr edit "$PR" --repo "$REPO" --add-label "round-$next" >/dev/null
+          blockers=$(printf '%s' "$RESULT" | jq -r '.blockers | to_entries[] | "\(.key + 1). **\(.value.title)**: \(.value.fix)"')
+          # Posted with PROJECT_TOKEN: comments made with GITHUB_TOKEN would not trigger claude.yml.
+          GH_TOKEN="$PROJECT_TOKEN" gh pr comment "$PR" --repo "$REPO" --body "@claude Fix the blockers from the review (round $next of $MAX_ROUNDS):
+
+          $blockers
+
+          Fix only these points, on this branch. Details are in the reviewer's summary and inline comments above.
+          <!-- agent-fix-request round=$next -->" >/dev/null
+          card "Agent working"

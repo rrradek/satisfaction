@@ -60,13 +60,17 @@ follow "When you are stuck" below.
 
 ## Workflow for one issue
 
+In GitHub Actions the workflow does the git plumbing for you: it creates the branch, pushes your
+commits and opens the PR from your structured output. You never push or open PRs yourself.
+Follow the prompt you were given; this section describes the result it must produce.
+
 1. Read the issue, the spec sections it links, and the related task in `tasks/todo.md`.
-2. Branch from the latest `main`: `agent/issue-<N>-<slug>` (slug: 2–5 lowercase words with dashes,
-   e.g. `agent/issue-7-time-format`).
+2. Branch: `agent/issue-<N>-<slug>` from the latest `main` (slug: first words of the issue title,
+   lowercase with dashes, e.g. `agent/issue-7-t2-formatowanie-czasu-i-odmiana`). Created by the workflow.
 3. Implement only what the issue asks. Write the tests the acceptance criteria require.
 4. Commit in small logical steps with clear English messages.
 5. Run the four checks. Fix until green.
-6. Open **one** PR to `main`:
+6. **One** PR to `main` (opened by the workflow from your `pr_title` and `pr_body`):
    - **Title:** `#<N>: <short title>` (e.g. `#7: Time formatting and Polish plurals`).
    - **Body** (prose in Polish, for the product owner), in this order:
 
@@ -98,9 +102,10 @@ Closes #<N>
 A reviewer agent comments on your PR. When a comment starting with `@claude` lists blockers:
 
 - Fix **only** the listed blockers, on the **same branch** of the same PR. Do not open a new PR.
-- Run the four checks again, push, and update the "Kryteria akceptacji" checklist in the PR body.
-- Reply with one short comment: what you changed for each blocker. If you disagree with a blocker
+- Run the four checks again and commit. The workflow pushes and posts your `summary` as the reply.
+- In `summary`, say what you changed for each blocker. If you disagree with a blocker
   (e.g. it contradicts the spec), say so with the spec section; do not silently ignore it.
+- A fix round is limited (`MAX_ROUNDS`, default 3). After that the product owner decides.
 
 ## When you are stuck or the spec asks to ask first
 
@@ -109,16 +114,19 @@ You cannot ask the product owner in real time. Instead of guessing:
 - Situations that require asking (spec §23 "Najpierw zapytaj"): a new dependency outside §19, a change to
   the data model or storage keys, a deviation from texts or behaviour in the spec, anything from the
   "Deferred" list, a spec that is contradictory or silent on something the task needs.
-- In such a case: **do not open a PR**. Post one comment on the issue that starts with `QUESTION:`,
-  states the problem, the options you see and your recommendation, then stop. The workflow moves the
-  card to "Needs you".
+- In such a case: **do not open a PR**. As the builder, post one comment on the issue that starts
+  with `QUESTION:`, states the problem, the options you see and your recommendation; as the fixer,
+  put the same in `summary`. Then finish with status `question`. The workflow moves the card to
+  "Needs you".
 
 ## Forbidden — never do these
 
 - Merge any PR, approve PRs, push to `main`, rebase or force-push `main`.
 - Edit the spec or plan: `docs/specs/**`, `tasks/**`. Spec changes are made only by the product owner
   in a separate PR labeled `spec`.
-- Edit `.github/**` (workflows), `CLAUDE.md`, `scripts/project-status.sh`.
+- Edit `.github/**` (workflows), `scripts/**`, `.claude/**`, `CLAUDE.md`. The workflows refuse to
+  push a branch that changes these paths (`scripts/guard-paths.sh`).
+- Push, switch branches, open/close/merge PRs, or write `@claude` in any comment.
 - Touch other issues or their PRs, change labels, move board cards, close or reopen issues
   (the workflows do that).
 - Work on issues labeled `human` (design and manual QA tasks).

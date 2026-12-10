@@ -1,0 +1,199 @@
+# Fixer agent: reacts to a PR comment that STARTS WITH "@claude" from the repo owner or a
+# collaborator. The reviewer workflow posts such a comment (with PROJECT_TOKEN, i.e. as the
+# owner) when it finds blockers; the owner can also write one by hand.
+# Comments by bots (claude[bot], github-actions[bot]) never trigger it.
+# Model: the same as the builder for the linked issue (model:* label, default sonnet).
+#
+# Claude only edits and commits. This workflow checks the result and pushes to the PR branch
+# with PROJECT_TOKEN, so the push triggers CI and the next review round.
+name: Claude fix
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+  id-token: write
+
+concurrency:
+  group: fix-pr-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  fix:
+    if: >-
+      vars.AGENTS_ENABLED == 'true' &&
+      github.event.issue.pull_request &&
+      github.event.issue.state == 'open' &&
+      startsWith(github.event.comment.body, '@claude') &&
+      github.event.comment.user.type == 'User' &&
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      PR: ${{ github.event.issue.number }}
+      REPO: ${{ github.repository }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Resolve PR, issue and model
+        id: prep
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          read -r head head_repo < <(gh pr view "$PR" --repo "$REPO" --json headRefName,headRepository,headRepositoryOwner \
+            --jq '"\(.headRefName) \(.headRepositoryOwner.login)/\(.headRepository.name)"')
+          if [[ "$head" != agent/* ]] || [ "$head_repo" != "$REPO" ]; then
+            gh pr comment "$PR" --repo "$REPO" --body "ℹ️ Agent-poprawiacz obsługuje tylko PR-y agentów (gałęzie \`agent/*\` w tym repo)." >/dev/null
+            echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+          echo "head=$head" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v7
+        if: steps.prep.outputs.skip == 'false'
+        with:
+          ref: ${{ steps.prep.outputs.head }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Prepare context and ops scripts from main
+        id: ctx
+        if: steps.prep.outputs.skip == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMENT_ID: ${{ github.event.comment.id }}
+        run: |
+          set -euo pipefail
+          git fetch -q origin main
+          mkdir -p "$RUNNER_TEMP/ops"
+          git archive origin/main scripts | tar -x -C "$RUNNER_TEMP/ops" --strip-components=1
+          issue=$(bash "$RUNNER_TEMP/ops/pr-issue.sh" "$PR" | head -1)
+          model=sonnet
+          [ -z "$issue" ] || model=$(bash "$RUNNER_TEMP/ops/issue-model.sh" "$issue")
+          round=$(gh pr view "$PR" --repo "$REPO" --json labels --jq '[.labels[].name | select(test("^round-[0-9]+$"))] | length')
+          echo "issue=$issue" >> "$GITHUB_OUTPUT"
+          echo "model=$model" >> "$GITHUB_OUTPUT"
+          echo "round=$round" >> "$GITHUB_OUTPUT"
+          echo "Issue: #${issue:-none}, model: $model, round: $round" | tee -a "$GITHUB_STEP_SUMMARY"
+
+          # Everything Claude needs to know, in one file outside the repo.
+          ctx="$RUNNER_TEMP/fix-request.md"
+          {
+            echo "# Fix request (PR #$PR, issue #${issue:-?})"
+            echo; echo "## Triggering comment"
+            gh api "repos/$REPO/issues/comments/$COMMENT_ID" --jq .body
+            echo; echo "## Latest reviewer summary"
+            gh api "repos/$REPO/issues/$PR/comments" --paginate \
+              --jq '[.[] | select(.user.login == "claude[bot]" and (.body | test("VERDICT: ")))] | last | .body // "(none)"'
+            echo; echo "## Inline review comments"
+            gh api "repos/$REPO/pulls/$PR/comments" --paginate \
+              --jq '.[] | select(.user.login == "claude[bot]") | "- \(.path):\(.line // .original_line): \(.body | gsub("\n"; " "))"'
+          } > "$ctx"
+          echo "ctx=$ctx" >> "$GITHUB_OUTPUT"
+
+      - name: Card → Agent working
+        if: steps.prep.outputs.skip == 'false' && steps.ctx.outputs.issue != ''
+        env:
+          GH_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+          ISSUE: ${{ steps.ctx.outputs.issue }}
+        run: bash "$RUNNER_TEMP/ops/project-status.sh" "$ISSUE" "Agent working"
+
+      - uses: actions/setup-node@v7
+        if: steps.prep.outputs.skip == 'false'
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - if: steps.prep.outputs.skip == 'false'
+        run: npm ci
+
+      - name: Claude fixes the PR
+        id: claude
+        if: steps.prep.outputs.skip == 'false'
+        timeout-minutes: 35
+        uses: anthropics/claude-code-action@v1
+        env:
+          CLAUDE_BRANCH: ${{ steps.prep.outputs.head }}
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            You are the FIXER agent for repository ${{ github.repository }}.
+            Pull request #${{ github.event.issue.number }} implements issue #${{ steps.ctx.outputs.issue }}.
+            A fix was requested. Read the request, the reviewer summary and the inline comments in
+            ${{ steps.ctx.outputs.ctx }} (read that file first).
+
+            1. Read CLAUDE.md and follow it ("Review fix rounds" section).
+            2. You are on the PR branch `${{ steps.prep.outputs.head }}` with node_modules installed.
+               Do NOT switch branches, push or open PRs: the workflow pushes your commits.
+            3. Fix only the requested points. If you disagree with a point because it contradicts
+               the spec, do not change the code for it and explain why in `summary`.
+            4. Run `npm run typecheck`, `npm run lint`, `npm test`, `npm run build` until all pass.
+               Commit with `git add` + `git commit` (English messages).
+            5. Finish with the structured output: `status` "done" (fixes committed, checks pass),
+               "question" (you need the product owner's decision) or "failed" (checks cannot pass);
+               `summary`: what you changed per point, in Polish, as a short Markdown list.
+            Never write "@claude" anywhere.
+          claude_args: >-
+            --model ${{ steps.ctx.outputs.model }}
+            --max-turns 50
+            --permission-mode acceptEdits
+            --allowedTools "Read,Bash(npm ci),Bash(npm run typecheck),Bash(npm run lint),Bash(npm test:*),Bash(npm run build),Bash(npx vitest run:*),Bash(npx tsc:*),Bash(npx eslint:*),Bash(git add:*),Bash(git commit:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh issue view:*),Bash(ls:*),Bash(mkdir:*)"
+            --disallowedTools "Bash(git push:*),Bash(git checkout:*),Bash(git switch:*),Bash(git branch:*),Bash(git reset:*),Bash(git rebase:*),Bash(git merge:*),Bash(gh pr comment:*),Bash(gh pr merge:*),Bash(gh pr edit:*),Bash(gh pr close:*),Bash(gh pr create:*),Bash(gh api:*),Bash(gh label:*),Bash(gh project:*),Bash(gh workflow:*),Bash(gh secret:*),Bash(gh variable:*),Bash(gh issue edit:*),Bash(gh issue close:*),Bash(gh issue comment:*),Edit(.github/**),Write(.github/**),Edit(docs/specs/**),Write(docs/specs/**),Edit(tasks/**),Write(tasks/**),Edit(scripts/**),Write(scripts/**),Edit(CLAUDE.md),Write(CLAUDE.md),Edit(.claude/**),Write(.claude/**)"
+            --json-schema '{"type":"object","properties":{"status":{"type":"string","enum":["done","question","failed"]},"summary":{"type":"string"}},"required":["status","summary"]}'
+
+      - name: Push fixes, move card
+        if: always() && steps.prep.outputs.skip == 'false' && steps.ctx.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PROJECT_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+          ISSUE: ${{ steps.ctx.outputs.issue }}
+          ROUND: ${{ steps.ctx.outputs.round }}
+          MODEL: ${{ steps.ctx.outputs.model }}
+          HEAD: ${{ steps.prep.outputs.head }}
+          CLAUDE_OUTCOME: ${{ steps.claude.outcome }}
+          RESULT: ${{ steps.claude.outputs.structured_output }}
+        run: |
+          set -euo pipefail
+          OPS="$RUNNER_TEMP/ops"
+          card() { [ -z "$ISSUE" ] || GH_TOKEN="$PROJECT_TOKEN" bash "$OPS/project-status.sh" "$ISSUE" "$1"; }
+          say()  { gh pr comment "$PR" --repo "$REPO" --body "$1" >/dev/null; }
+          status=$(printf '%s' "${RESULT:-}" | jq -r '.status // empty' 2>/dev/null || true)
+          summary=$(printf '%s' "${RESULT:-}" | jq -r '.summary // empty' 2>/dev/null || true)
+          stop_for_human() {
+            gh pr edit "$PR" --repo "$REPO" --add-label needs-human >/dev/null
+            [ -z "$ISSUE" ] || gh issue edit "$ISSUE" --repo "$REPO" --add-label needs-human >/dev/null
+            say "🛑 Agent-poprawiacz ($MODEL): $1
+
+          ${summary}
+
+          Karta przeniesiona do **Needs you**. Log: $RUN_URL"
+            card "Needs you"
+          }
+
+          if [ "$CLAUDE_OUTCOME" != "success" ] || [ -z "$status" ]; then
+            stop_for_human "przebieg zakończył się błędem albo bez wyniku (timeout, limit tur, limit subskrypcji?)."; exit 0
+          fi
+          [ "$status" = "done" ] || { stop_for_human "zakończył ze statusem \`$status\`."; exit 0; }
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          if [ -n "$(git status --porcelain)" ]; then
+            git add -A && git -c core.hooksPath=/dev/null commit -q -m "Commit remaining agent fixes for PR #$PR"
+          fi
+          git fetch -q origin "$HEAD"
+          if [ "$(git rev-list --count "origin/$HEAD..HEAD")" = "0" ]; then
+            stop_for_human "nie wprowadził żadnych zmian."; exit 0
+          fi
+          if ! bad=$(bash "$OPS/guard-paths.sh" origin/main); then
+            stop_for_human "zmienił pliki, których nie wolno mu ruszać, więc nic nie zostało wypchnięte: \`$(printf '%s' "$bad" | tr '\n' ' ')\`"; exit 0
+          fi
+
+          # PROJECT_TOKEN push: triggers CI and the next review (a GITHUB_TOKEN push would not).
+          git -c core.hooksPath=/dev/null push -q "https://x-access-token:${PROJECT_TOKEN}@github.com/${REPO}.git" "HEAD:refs/heads/${HEAD}"
+          say "🔧 **Poprawki wypchnięte** (runda $ROUND, model \`$MODEL\`). Za chwilę kolejna recenzja.
+
+          $summary"
+          card "Code review"

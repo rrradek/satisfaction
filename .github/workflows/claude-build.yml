@@ -1,0 +1,200 @@
+# Builder agent: implements one issue and opens one PR.
+# Trigger: the dispatcher adds the agent:build label (with PROJECT_TOKEN).
+# Card: Todo → Agent working → Code review (or → Needs you on failure / question).
+#
+# Claude only edits and commits. This workflow checks the result, pushes the branch
+# (GITHUB_TOKEN: cannot push workflow files) and opens the PR (PROJECT_TOKEN, so that
+# CI and the reviewer are triggered; events made with GITHUB_TOKEN trigger nothing).
+name: Claude build
+
+on:
+  issues:
+    types: [labeled]
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+  id-token: write
+
+concurrency:
+  group: build-issue-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: >-
+      github.event.label.name == 'agent:build' &&
+      vars.AGENTS_ENABLED == 'true' &&
+      github.event.issue.state == 'open' &&
+      !contains(github.event.issue.labels.*.name, 'human')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      ISSUE: ${{ github.event.issue.number }}
+      REPO: ${{ github.repository }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Prepare (model, branch, ops scripts)
+        id: prep
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+        run: |
+          set -euo pipefail
+          # Copy helper scripts out of the workspace before Claude can touch it.
+          mkdir -p "$RUNNER_TEMP/ops" && cp scripts/*.sh "$RUNNER_TEMP/ops/"
+          model=$(bash "$RUNNER_TEMP/ops/issue-model.sh" "$ISSUE")
+          slug=$(printf '%s' "$ISSUE_TITLE" \
+            | sed 's/ą/a/g;s/ć/c/g;s/ę/e/g;s/ł/l/g;s/ń/n/g;s/ó/o/g;s/ś/s/g;s/ź/z/g;s/ż/z/g;s/Ą/a/g;s/Ć/c/g;s/Ę/e/g;s/Ł/l/g;s/Ń/n/g;s/Ó/o/g;s/Ś/s/g;s/Ź/z/g;s/Ż/z/g' \
+            | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9]\{1,\}/-/g;s/^-//;s/-$//' \
+            | cut -d- -f1-5)
+          branch="agent/issue-${ISSUE}-${slug:-task}"
+          echo "model=$model" >> "$GITHUB_OUTPUT"
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+          echo "Model: $model, branch: $branch" | tee -a "$GITHUB_STEP_SUMMARY"
+
+          # A leftover branch from an earlier failed attempt (no open PR) is deleted.
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
+            open=$(gh pr list --repo "$REPO" --head "$branch" --state open --json number --jq 'length')
+            if [ "$open" != "0" ]; then
+              echo "::error::Branch $branch already has an open PR"; exit 1
+            fi
+            git -c core.hooksPath=/dev/null push "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" --delete "$branch"
+          fi
+          git switch -c "$branch"
+
+      - name: Card → Agent working
+        env:
+          GH_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+        run: bash "$RUNNER_TEMP/ops/project-status.sh" "$ISSUE" "Agent working"
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+
+      - name: Claude implements the issue
+        id: claude
+        timeout-minutes: 45
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            You are the BUILDER agent for repository ${{ github.repository }}.
+            Implement issue #${{ github.event.issue.number }} and nothing else.
+
+            1. Read CLAUDE.md in full and follow it. It overrides your defaults.
+            2. Read the issue with `gh issue view ${{ github.event.issue.number }} --comments`,
+               the spec sections it links (docs/specs/satisfaction-mvp.md) and its task in tasks/todo.md.
+            3. You are already on branch `${{ steps.prep.outputs.branch }}`, created from main, and
+               node_modules is installed. Do NOT switch branches, push, or open a pull request:
+               this workflow pushes your commits and opens the PR from your structured output.
+            4. Implement the issue with tests. Run `npm run typecheck`, `npm run lint`, `npm test`
+               and `npm run build` until all pass. Commit with `git add` + `git commit`
+               (English messages).
+            5. Finish with the structured output:
+               - status "done": all four checks pass and work is committed. Give `pr_title`
+                 (short, English, WITHOUT the "#N:" prefix) and `pr_body` following the PR body
+                 template in CLAUDE.md but WITHOUT the "Closes #N" line (the workflow adds it).
+               - status "question": the spec says to ask first, or it is contradictory/silent.
+                 Before finishing, post ONE comment on the issue that starts with `QUESTION:`
+                 (`gh issue comment ${{ github.event.issue.number }} --body "..."`). No PR is opened.
+               - status "failed": you could not make the checks pass. Explain why in `summary`.
+               `summary`: 1–3 sentences in Polish for the product owner.
+            Never write "@claude" in any comment.
+          claude_args: >-
+            --model ${{ steps.prep.outputs.model }}
+            --max-turns 80
+            --permission-mode acceptEdits
+            --allowedTools "Bash(npm ci),Bash(npm run typecheck),Bash(npm run lint),Bash(npm test:*),Bash(npm run build),Bash(npx vitest run:*),Bash(npx tsc:*),Bash(npx eslint:*),Bash(git add:*),Bash(git commit:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh issue view:*),Bash(gh issue comment:*),Bash(ls:*),Bash(mkdir:*)"
+            --disallowedTools "Bash(git push:*),Bash(git checkout:*),Bash(git switch:*),Bash(git branch:*),Bash(git reset:*),Bash(git rebase:*),Bash(git merge:*),Bash(gh pr:*),Bash(gh api:*),Bash(gh label:*),Bash(gh project:*),Bash(gh workflow:*),Bash(gh secret:*),Bash(gh variable:*),Bash(gh issue edit:*),Bash(gh issue close:*),Edit(.github/**),Write(.github/**),Edit(docs/specs/**),Write(docs/specs/**),Edit(tasks/**),Write(tasks/**),Edit(scripts/**),Write(scripts/**),Edit(CLAUDE.md),Write(CLAUDE.md),Edit(.claude/**),Write(.claude/**)"
+            --json-schema '{"type":"object","properties":{"status":{"type":"string","enum":["done","question","failed"]},"pr_title":{"type":"string"},"pr_body":{"type":"string"},"summary":{"type":"string"}},"required":["status","summary"]}'
+
+      - name: Push, open PR, move card
+        if: always() && steps.prep.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PROJECT_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+          CLAUDE_OUTCOME: ${{ steps.claude.outcome }}
+          RESULT: ${{ steps.claude.outputs.structured_output }}
+          BRANCH: ${{ steps.prep.outputs.branch }}
+          MODEL: ${{ steps.prep.outputs.model }}
+        run: |
+          set -euo pipefail
+          OPS="$RUNNER_TEMP/ops"
+          card() { GH_TOKEN="$PROJECT_TOKEN" bash "$OPS/project-status.sh" "$ISSUE" "$1"; }
+          note() { gh issue comment "$ISSUE" --repo "$REPO" --body "$1" >/dev/null; }
+          trap 'gh issue edit "$ISSUE" --repo "$REPO" --remove-label "agent:build" >/dev/null || true' EXIT
+
+          status=$(printf '%s' "${RESULT:-}" | jq -r '.status // empty' 2>/dev/null || true)
+          summary=$(printf '%s' "${RESULT:-}" | jq -r '.summary // empty' 2>/dev/null || true)
+
+          failed() {  # transient or agent failure: dispatcher may retry
+            gh issue edit "$ISSUE" --repo "$REPO" --add-label "agent:failed" >/dev/null
+            note "<!-- agent-failed -->
+          ❌ **Agent-programista nie skończył** ($MODEL): $1
+
+          ${summary:+> $summary
+
+          }Log: $RUN_URL
+          Dyspozytor spróbuje ponownie (max 2 razy, co najmniej 30 min odstępu)."
+            card "Needs you"
+          }
+          human() {  # needs a decision: no retry
+            gh issue edit "$ISSUE" --repo "$REPO" --add-label "needs-human" >/dev/null
+            note "🙋 $1
+
+          ${summary:+> $summary
+
+          }Log: $RUN_URL"
+            card "Needs you"
+          }
+
+          if [ "$CLAUDE_OUTCOME" != "success" ] || [ -z "$status" ]; then
+            failed "przebieg zakończył się błędem albo bez wyniku (timeout, limit tur, limit subskrypcji?)."
+            exit 0
+          fi
+          case "$status" in
+            question) human "Agent ma pytanie (komentarz \`QUESTION:\` powyżej). Odpowiedz w komentarzu, popraw opis issue albo spec, potem przesuń kartę do **Todo**."; exit 0 ;;
+            failed)   failed "agent zgłosił, że nie udało mu się przejść sprawdzeń."; exit 0 ;;
+          esac
+
+          # status == done
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          if [ -n "$(git status --porcelain)" ]; then
+            git add -A && git -c core.hooksPath=/dev/null commit -q -m "Commit remaining agent changes for #$ISSUE"
+          fi
+          git fetch -q origin main
+          if [ "$(git rev-list --count origin/main..HEAD)" = "0" ]; then
+            failed "agent nie zrobił żadnego commita."
+            exit 0
+          fi
+          if ! bad=$(bash "$OPS/guard-paths.sh" origin/main); then
+            human "Agent zmienił pliki, których nie wolno mu ruszać, więc PR nie został otwarty:
+          \`\`\`
+          $bad
+          \`\`\`"
+            exit 0
+          fi
+
+          git -c core.hooksPath=/dev/null push -q "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" "HEAD:refs/heads/${BRANCH}"
+
+          title=$(printf '%s' "$RESULT" | jq -r '.pr_title // empty' | sed -E 's/^#?[0-9]+:[[:space:]]*//' | head -c 100)
+          [ -n "$title" ] || title=$(gh issue view "$ISSUE" --repo "$REPO" --json title --jq .title)
+          { printf 'Closes #%s\n\n' "$ISSUE"
+            printf '%s\n' "$RESULT" | jq -r '.pr_body // ""' | grep -viE '^[[:space:]]*(close[sd]?|fix(e[sd])?|resolve[sd]?) #[0-9]+' || true
+            printf '\n---\nAgent-programista: `%s` · [log](%s)\n' "$MODEL" "$RUN_URL"
+          } > "$RUNNER_TEMP/pr-body.md"
+          pr_url=$(GH_TOKEN="$PROJECT_TOKEN" gh pr create --repo "$REPO" --base main --head "$BRANCH" \
+            --title "#$ISSUE: $title" --body-file "$RUNNER_TEMP/pr-body.md")
+          card "Code review"
+          echo "PR: $pr_url" | tee -a "$GITHUB_STEP_SUMMARY"
