@@ -197,5 +197,6 @@ jobs:
           } > "$RUNNER_TEMP/pr-body.md"
           pr_url=$(GH_TOKEN="$PROJECT_TOKEN" gh pr create --repo "$REPO" --base main --head "$BRANCH" \
             --title "#$ISSUE: $title" --body-file "$RUNNER_TEMP/pr-body.md")
+          bash "$OPS/link-pr.sh" "$ISSUE" "$pr_url" "$MODEL" || echo "::warning::could not link the PR on the issue"
           card "Code review"
           echo "PR: $pr_url" | tee -a "$GITHUB_STEP_SUMMARY"
