@@ -127,7 +127,7 @@ while IFS=$'\t' read -r num state status labels; do
     log "#$num: failed after $retries retries → needs-human"
     act gh issue edit "$num" --repo "$REPO" --add-label "needs-human" >/dev/null
     act gh issue comment "$num" --repo "$REPO" --body "<!-- agent-gave-up -->
-🛑 Agent nie dał rady po $retries ponowieniach. Potrzebna Twoja decyzja. Żeby spróbować od nowa, przesuń kartę do **Todo**." >/dev/null
+🛑 The agent failed again after $retries retries. Your decision is needed. To start over, move the card back to **Todo**." >/dev/null
     continue
   fi
   if [ -n "$last_fail" ] && [ "$last_fail" -lt "$RETRY_COOLDOWN_MIN" ]; then
@@ -141,7 +141,7 @@ while IFS=$'\t' read -r num state status labels; do
   log "#$num: retry $((retries + 1))/$MAX_RETRIES"
   act gh issue edit "$num" --repo "$REPO" --remove-label "agent:failed" >/dev/null
   act gh issue comment "$num" --repo "$REPO" --body "<!-- agent-retry -->
-🔁 Ponawiam pracę agenta (próba $((retries + 1))/$MAX_RETRIES)." >/dev/null
+🔁 Retrying the agent (attempt $((retries + 1))/$MAX_RETRIES)." >/dev/null
   start_build "$num"
   slots=$((slots - 1))
 done <<< "$items"
@@ -173,7 +173,7 @@ while IFS=$'\t' read -r num state status labels; do
       has_label "$labels" "$l" && act gh issue edit "$num" --repo "$REPO" --remove-label "$l" >/dev/null
     done
     act gh issue comment "$num" --repo "$REPO" --body "<!-- agent-reset -->
-▶️ Karta przesunięta do Todo: zaczynam od nowa." >/dev/null
+▶️ Card moved back to Todo: starting over." >/dev/null
   fi
   log "#$num: starting build"
   start_build "$num"
