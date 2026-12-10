@@ -1,2 +1,8 @@
 .claude/settings.local.json
 .DS_Store
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+*.local
+.claude/launch.json
