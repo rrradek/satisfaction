@@ -419,7 +419,7 @@ npm run preview     # vite preview (test PWA i offline na buildzie)
 npm test            # vitest run
 npm run test:watch  # vitest
 npm run typecheck   # tsc -b --noEmit
-npm run lint        # eslint .
+npm run lint        # eslint . --max-warnings=0
 ```
 
 ```
