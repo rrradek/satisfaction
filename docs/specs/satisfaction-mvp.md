@@ -57,26 +57,33 @@ Jedyna specyfikacja aplikacji. Sekcje 3–13 opisują timer. Ich źródłem jest
 - Faza `break`: jaśniejsze tło `#48484b` (panel `#525256`, obramowania `#626267`).
 - Faza `done`: całe tło w kolorze projektu. Tekst biały, a dla jasnych kolorów (luminancja (r·299+g·587+b·114)/1000 > 165) ciemny `#1d1d1f`. Ten „kolor na projekcie” (dalej: kolor-on) służy też do tarczy i przycisków w tej fazie.
 - Zmiana tła płynna (ok. 0,6 s).
-- Font systemowy (SF Pro na Macu, fallback Inter, system-ui). Bez fontów pobieranych z sieci.
-- Paleta 8 kolorów projektów (nazwy dla dostępności): niebieski `#3a6ee8`, zielony `#22b35e`, pomarańczowy `#f2801f`, czerwony `#e5484d`, fioletowy `#8b5cf6`, żółty `#e3b500`, turkusowy `#12a5b5`, różowy `#e0489a`.
-- Przyciski i cele kliknięcia mają min. 44 px i widoczny focus. Animacje wyłączone przy `prefers-reduced-motion`. Przy niskim oknie (≤ 640 px wysokości) mniejsze odstępy.
+- Font systemowy (SF Pro na Macu, fallback Inter, system-ui). Duży czas w SF Pro Rounded (`ui-rounded`, fallback font systemowy). Bez fontów pobieranych z sieci.
+- Paleta 8 kolorów projektów (nazwy dla dostępności): indygo `#4f46e5`, zielony `#22b35e`, pomarańczowy `#f2801f`, czerwony `#e5484d`, fioletowy `#8b5cf6`, żółty `#e3b500`, turkusowy `#12a5b5`, różowy `#e0489a`.
+- Przyciski i cele kliknięcia mają min. 44 px i widoczny focus. Animacje wyłączone przy `prefers-reduced-motion`. Przy niskim oknie (≤ 640 px wysokości) mniejsze odstępy, czas ok. 44 px, przycisk główny 48 px.
+- **[nowe]** Styl komponentów (makieta D1, wersja v2 „natywny instrument”, issue #16):
+  - przyciski to zaokrąglone prostokąty bez obramowań, wypełnione tonem tekstu (ok. 8% krycia), promień 10–14 px; nie pigułki;
+  - przyciski z ikoną w nagłówku: 44 × 44 px, promień 10 px, wypełnienie ok. 6%;
+  - kolor projektu w przycisku wyboru projektu, menu i formularzu to zaokrąglony kwadrat (promień 3 px); kropki sesji zostają okrągłe;
+  - okienka (menu projektów, przypomnienia): tło `#3a3a3e`, obramowanie `#545459`, promień 12 px, cień; okienko przypomnień ma dzióbek w stronę dzwonka;
+  - ikony: własne inline SVG (viewBox 24, obrys 1,6, zaokrąglone końce): dzwonek, kubek, kalendarz, ołówek, ptaszek, strzałki wyboru (góra-dół), strzałka w prawo, ostrzeżenie.
 
 ## 5. Układ ekranu timera (od góry)
 
 1. **Nagłówek** (3 kolumny):
    - lewo: przycisk dzwonka (ustawienia przypomnień), widoczny w `idle`, `run`, `break`;
-   - środek: kropki licznika sesji (klikalne);
+   - środek: kropki licznika sesji (klikalne, 9 px) w kapsule z tłem ok. 6%;
    - prawo:
      - przycisk z kubkiem „Zrób przerwę teraz”, widoczny tylko w `idle`;
      - **[nowe]** obok przycisk z ikoną kalendarza (`aria-label` „Kalendarz”), widoczny we wszystkich fazach, w `done` w kolorze-on. Otwiera kalendarz (§15.1).
-2. **Tytuł** (h1, ok. 31 px).
-3. **Pigułka projektu:** kolorowa kropka, nazwa i strzałka w dół. Menu projektów rozwija tylko w `idle` (w innych fazach jest nieaktywna i bez strzałki). Widoczna w `idle`, `run`, `done`.
-4. **Pole „Intencja”** (placeholder „Intencja”, max 80 znaków), tylko w `idle`. Treść zapamiętywana na bieżąco.
-5. **Tarcza** (zajmuje resztę wysokości, min. 210 px).
-6. **Rząd czasu:** przycisk „−5”, duży czas (ok. 44 px, cyfry tabularyczne), przycisk „+5”.
-7. **Pigułka zakresu:** „start → koniec” albo tekst statusu.
-8. **Linia błędu** (czerwonawa, `#ffb1b4`), znika po 3,5 s.
-9. **Akcje:** główny przycisk (CTA, pigułka 62 px, wersaliki), a pod nim przyciski drugorzędne.
+2. **Tytuł** (h1, ok. 28 px, półgruby).
+3. **Przycisk wyboru projektu** (jak menu wyboru w macOS, promień 10 px): kolorowy znacznik, nazwa i strzałki góra-dół. Menu projektów rozwija tylko w `idle` (w innych fazach jest nieaktywny i bez strzałek). Widoczny w `idle`, `run`, `done`.
+4. **Pole „Intencja”** (placeholder „Intencja”, max 80 znaków, tekst wyśrodkowany), tylko w `idle`. Treść zapamiętywana na bieżąco.
+5. **Karta tarczy** (promień 20 px, tło `#2e2e31`, cienka obwódka) zajmuje resztę wysokości i zawiera punkty 5a–5c:
+   - 5a. **Tarcza** (min. 210 px).
+   - 5b. **Rząd czasu:** przycisk „−5”, duży czas (ok. 52 px, SF Pro Rounded, cienki, cyfry tabularyczne), przycisk „+5”. Przyciski ±5 to zaokrąglone kwadraty.
+   - 5c. **Pole zakresu** (promień 10 px, przyciemnione tło): „start → koniec” albo tekst statusu. Strzałka jest ikoną. W `idle` godzina końca jest wypukłym przyciskiem.
+6. **Linia błędu** (czerwonawa, `#ffb1b4`, z ikoną ostrzeżenia), znika po 3,5 s.
+7. **Akcje:** główny przycisk (CTA, zaokrąglony prostokąt 54 px na całą szerokość kolumny, promień 14 px, zwykłe litery), a pod nim przyciski drugorzędne na całą szerokość, wypełnione tonem. „Przerwij bez zapisu” to sam czerwonawy tekst `#ff9a9e`, „Pomiń przerwę” sam tekst drugorzędny.
 
 ## 6. Tarcza (SVG, viewBox −110…110)
 
@@ -101,7 +108,7 @@ Jedyna specyfikacja aplikacji. Sekcje 3–13 opisują timer. Ich źródłem jest
   - Wartość 0 traktuj jako 60.
 - **Klawiatura** (tarcza z focusem, role slider): strzałki góra i prawo +1 min, dół i lewo −1 min.
 - **„+5”**: do najbliższej wyższej wielokrotności 5 (47 → 50, 45 → 50). **„−5”**: do najbliższej niższej wielokrotności 5, minimum 5 (47 → 45, 45 → 40).
-- **Godzina końca:** pigułka pokazuje „teraz → koniec” (np. „10:44 → 11:29”), godzina końca podkreślona przerywaną linią. Kliknięcie zamienia ją na pole czasu (HH:MM). Enter lub utrata focusu zatwierdza, Esc anuluje.
+- **Godzina końca:** pole zakresu pokazuje „teraz → koniec” (np. „10:44 → 11:29”), godzina końca jest wypukłym przyciskiem. Kliknięcie zamienia ją na pole czasu (HH:MM). Enter lub utrata focusu zatwierdza, Esc anuluje.
   - Godzina wcześniejsza niż teraz oznacza jutro.
   - Ponad 180 min od teraz: błąd „Maksymalnie 3 godziny od teraz”. Poniżej 1 min: błąd „Za mało czasu, minimum minuta”.
   - Po zatwierdzeniu długość sesji = sekundy do tej godziny, przeliczane na żywo (czas na tarczy maleje z każdą sekundą, koniec stoi w miejscu).
@@ -111,15 +118,15 @@ Jedyna specyfikacja aplikacji. Sekcje 3–13 opisują timer. Ich źródłem jest
 
 ## 8. Projekty
 
-- **[zmiana]** Maksymalnie **7** projektów. Domyślnie dwa: „Focus Doubler” (niebieski) i „Kanał YouTube” (pomarańczowy).
-- Menu pod pigułką:
-  - wiersz na projekt (kropka, nazwa, ptaszek przy wybranym, ikona ołówka do edycji);
+- **[zmiana]** Maksymalnie **7** projektów. Domyślnie dwa: „Focus Doubler” (indygo) i „Kanał YouTube” (pomarańczowy).
+- Menu pod przyciskiem wyboru projektu:
+  - wiersz na projekt (ptaszek przy wybranym po lewej, kolorowy znacznik, nazwa, ikona ołówka do edycji); wybrany wiersz lekko podświetlony;
   - pod listą „+ Nowy projekt”, a przy 7 projektach napis „Maksymalnie 7 projektów”.
 - Kliknięcie projektu wybiera go i zamyka menu. Menu zamyka się kliknięciem poza nim i klawiszem Esc.
 - Formularz projektu (w tym samym menu):
   - etykieta „Nowy projekt” albo „Edytuj projekt”;
   - pole nazwy (placeholder „Nazwa projektu”, max 28 znaków);
-  - 8 kolorowych kółek;
+  - 8 kolorowych pól (zaokrąglone kwadraty; wybrane ma ptaszek i obwódkę);
   - przyciski „Usuń” (tylko przy edycji i gdy jest więcej niż 1 projekt), „Anuluj”, „Zapisz”.
 - Reguły formularza:
   - Kolory zajęte przez inne projekty są wyszarzone i nieklikalne, więc dwa projekty nigdy nie mają tego samego koloru.
@@ -132,7 +139,7 @@ Jedyna specyfikacja aplikacji. Sekcje 3–13 opisują timer. Ich źródłem jest
 - Start: długość = aktualna długość z `idle`. Zapisane zostają czas startu, czas końca, intencja i wybrany projekt. `pausedTotal = 0`.
 - Tytuł: intencja, a gdy jest pusta, „Skupienie”. Tytuł okna: „mm:ss · nazwa projektu”.
 - Tarcza: wycinek maleje razem z pozostałym czasem. Przeciąganie wyłączone.
-- Pigułka: „start → koniec”. Podczas pauzy: „Pauza · start → przewidywany koniec” (koniec przesuwa się na żywo).
+- Pole zakresu: „start → koniec”. Podczas pauzy: „Pauza · start → przewidywany koniec” (koniec przesuwa się na żywo).
 - „+5” obok czasu dodaje 5 min do sesji, a koniec przesuwa się od razu. „−5” jest niewidoczny, ale zajmuje miejsce, żeby czas został na środku.
 - Główny przycisk: „Pauza” / „Wznów”. Wznowienie przesuwa koniec o długość pauzy. **[nowe]** Długość pauzy dolicza się do `pausedTotal`.
 - **[nowe]** Pauza trwa najwyżej 60 min. Gdy pojedyncza pauza dojdzie do 60 min, sesja kończy się sama:
@@ -177,7 +184,7 @@ Jedyna specyfikacja aplikacji. Sekcje 3–13 opisują timer. Ich źródłem jest
 - Dzwonek końcowy: trzy sinusy 660, 880, 1320 Hz, kolejno co 0,18 s, narastanie 0,02 s do 0,22, wygaszanie ok. 1,2 s.
 - Tytuł: „Sesja zakończona”. Tarcza: pełne koło w kolorze-on, bez wskazówki.
 - Zegar tyka dalej: czas = długość sesji + czas od końca (rośnie). Czas ponad plan pokazuje łuk na promieniu 75 (pełny obwód = 60 min).
-- Pigułka: przez pierwszą minutę „Koniec o HH:MM”, potem „Plan N min · +mm:ss ponad plan”. Tytuł okna: „✓ Sesja zakończona”, potem „✓ +mm:ss ponad plan”.
+- Pole zakresu: przez pierwszą minutę „Koniec o HH:MM”, potem „Plan N min · +mm:ss ponad plan”. Tytuł okna: „✓ Sesja zakończona”, potem „✓ +mm:ss ponad plan”.
 - Ekran czeka bez limitu czasu, nic nie dzieje się automatycznie.
 - Akcje:
   - główny przycisk: „Przerwa 5 min” (biały przycisk z tekstem w kolorze projektu) przechodzi do fazy `break`;
@@ -188,13 +195,13 @@ Jedyna specyfikacja aplikacji. Sekcje 3–13 opisują timer. Ich źródłem jest
 ## 12. Faza `break` (przerwa)
 
 - Wejście: przez „Przerwa 5 min” albo przycisk kubka w `idle`. Zawsze 5 minut.
-- Tytuł: „Przerwa”. Tło `#48484b`, tarcza `#ececee`, odliczanie w dół, pigułka „Przerwa do HH:MM”, tytuł okna „Przerwa mm:ss”.
+- Tytuł: „Przerwa”. Tło `#48484b`, tarcza `#ececee`, odliczanie w dół, pole zakresu „Przerwa do HH:MM”, tytuł okna „Przerwa mm:ss”.
 - „+5 min przerwy” przedłuża przerwę o 5 min i pozwala dzwonkowi zagrać ponownie. Jeśli przerwa już trwa ponad plan, 5 min liczy się od zaokrąglonego w górę czasu, który już minął.
 - Po dojściu do zera:
   - dzwonek końcowy gra raz;
   - zegar liczy dalej łączny czas przerwy w górę (5:01, 6:00…);
   - wycinek tarczy w `#b4b4b9` pokazuje czas ponad plan;
-  - pigułka: „Plan N min · ponad plan +mm:ss”;
+  - pole zakresu: „Plan N min · ponad plan +mm:ss”;
   - tytuł okna: „Przerwa +mm:ss”.
 - Główny przycisk: „Zacznij nową sesję” (jasny, `#f0f0f2` z ciemnym tekstem) przechodzi do `idle`, intencja zostaje w polu. **[nowe]** Przerwa zapisuje się wtedy jako wpis `break` (§14.2).
 
@@ -525,3 +532,4 @@ export function finishRun(state: AppState, now: number): { state: AppState; entr
 | Q4 | Kopia zapasowa | Eksport i import JSON w MVP (§16) |
 | Q5 | Pauza przez noc dawała wpis dłuższy niż 12 h | Pauza najwyżej 60 min, potem sesja zapisuje się sama z końcem w chwili pauzy i wraca do `idle` (§9, §14.2) |
 | Q6 | Ręczny wpis w fazie `done` mógł nachodzić na sesję po „+5 min skupienia” | W `done` zakres od `runStart` do „teraz” jest zajęty przy walidacji (§15.4) |
+| Q7 | Wygląd timera: kopia artefaktu „Pomodoro Focus” czy własny styl (2026-12-10) | Wersja v2 „natywny instrument” z makiety D1 (#16): karta tarczy, przyciski-prostokąty, przycisk wyboru projektu, czas w SF Rounded, indygo `#4f46e5` zamiast `#3a6ee8` (§4, §5, §8) |
