@@ -1,0 +1,128 @@
+# CLAUDE.md — rules for coding agents
+
+This repo is built by AI agents (Claude Code GitHub Action) driven from a GitHub Projects board.
+The product owner (Radek) writes the spec and tasks, orders work by moving cards, and merges PRs.
+You implement exactly one issue at a time and hand it over as one pull request.
+
+## Source of truth
+
+- **Spec:** `docs/specs/satisfaction-mvp.md` (Polish). It wins over everything else, including this file
+  and the issue text. Section numbers (§N) in issues point there.
+- **Plan and tasks:** `tasks/plan.md`, `tasks/todo.md`. Each issue was imported from one task there.
+- **The issue** you were given: its goal, acceptance criteria, "Out of scope" and dependencies.
+- UI texts in the spec (in quotes) are binding **character for character**, including Polish quotes „…”,
+  dashes and punctuation. Copy them, never paraphrase or translate.
+
+## Stack (spec §19–§20)
+
+- Vite 7, React 19, TypeScript 5 (`strict`), plain CSS with variables from `src/styles/tokens.css`.
+- State: pure logic in `src/domain` as functions `(state, action, now) → state` (or `{ state, effects }`);
+  React reads it through `useSyncExternalStore`. No Zustand, no Redux.
+- IndexedDB through `idb`. Dates through `Intl.DateTimeFormat('pl-PL')` and own helpers, no date library.
+- Tests: Vitest, `fake-indexeddb` for storage tests. Tests live next to code as `*.test.ts`.
+- Lint: ESLint (`eslint.config.js`). Inline `eslint-disable` comments are switched off and fail the lint.
+- No runtime requests to external hosts (no web fonts, CDNs, analytics). Everything works offline.
+
+Directory layout (spec §20):
+
+```
+src/main.tsx, App.tsx   entry, Timer/Calendar switch, SW registration
+src/domain/             pure logic, no React, no DOM, no Date.now()
+src/storage/            appState (localStorage), entriesDb (IndexedDB)
+src/audio/              sound synthesis and scheduling
+src/ui/timer/, src/ui/calendar/   components
+src/styles/             tokens.css, timer.css, calendar.css
+public/                 manifest.webmanifest, sw.js, icons
+```
+
+## Code style
+
+- Code, identifiers, comments, commit messages, branch names: **English**. UI texts: Polish, from the spec.
+- Time always enters domain logic as an argument `now: number` (ms epoch). Never call `Date.now()` or
+  `new Date()` without arguments inside `src/domain`. Tests never depend on the real clock.
+- Small, focused modules and functions. Follow the file names suggested in the task ("Files likely touched").
+- Prefer explicit types on exported functions. No `any`, no `@ts-ignore`, no `@ts-expect-error`.
+- Do not weaken checks to get green: no skipped or deleted tests, no loosened assertions, no lowered
+  thresholds, no edits to `tsconfig*.json`, `eslint.config.js` or `vite.config.ts` unless the issue asks for it.
+
+## Commands — run all four before opening or updating a PR
+
+```
+npm ci              # once, if node_modules is missing
+npm run typecheck
+npm run lint
+npm test
+npm run build
+```
+
+All four must pass. If you cannot make them pass within the issue's scope, do not open a PR;
+follow "When you are stuck" below.
+
+## Workflow for one issue
+
+1. Read the issue, the spec sections it links, and the related task in `tasks/todo.md`.
+2. Branch from the latest `main`: `agent/issue-<N>-<slug>` (slug: 2–5 lowercase words with dashes,
+   e.g. `agent/issue-7-time-format`).
+3. Implement only what the issue asks. Write the tests the acceptance criteria require.
+4. Commit in small logical steps with clear English messages.
+5. Run the four checks. Fix until green.
+6. Open **one** PR to `main`:
+   - **Title:** `#<N>: <short title>` (e.g. `#7: Time formatting and Polish plurals`).
+   - **Body** (prose in Polish, for the product owner), in this order:
+
+```
+Closes #<N>
+
+## Co zmienia ten PR
+<2–5 bullet points>
+
+## Jak przetestować
+<exact steps for a manual check in the browser: what to click, what should be visible;
+ commands to run; mention anything that cannot be verified automatically>
+
+## Kryteria akceptacji
+- [x] <criterion copied from the issue> — <how it is met / which test covers it>
+- [ ] <criterion not met yet> — <why>
+
+## Sprawdzenia
+- [x] npm run typecheck
+- [x] npm run lint
+- [x] npm test
+- [x] npm run build
+```
+
+`Closes #<N>` must be the first line and must name exactly one issue.
+
+## Review fix rounds
+
+A reviewer agent comments on your PR. When a comment starting with `@claude` lists blockers:
+
+- Fix **only** the listed blockers, on the **same branch** of the same PR. Do not open a new PR.
+- Run the four checks again, push, and update the "Kryteria akceptacji" checklist in the PR body.
+- Reply with one short comment: what you changed for each blocker. If you disagree with a blocker
+  (e.g. it contradicts the spec), say so with the spec section; do not silently ignore it.
+
+## When you are stuck or the spec asks to ask first
+
+You cannot ask the product owner in real time. Instead of guessing:
+
+- Situations that require asking (spec §23 "Najpierw zapytaj"): a new dependency outside §19, a change to
+  the data model or storage keys, a deviation from texts or behaviour in the spec, anything from the
+  "Deferred" list, a spec that is contradictory or silent on something the task needs.
+- In such a case: **do not open a PR**. Post one comment on the issue that starts with `QUESTION:`,
+  states the problem, the options you see and your recommendation, then stop. The workflow moves the
+  card to "Needs you".
+
+## Forbidden — never do these
+
+- Merge any PR, approve PRs, push to `main`, rebase or force-push `main`.
+- Edit the spec or plan: `docs/specs/**`, `tasks/**`. Spec changes are made only by the product owner
+  in a separate PR labeled `spec`.
+- Edit `.github/**` (workflows), `CLAUDE.md`, `scripts/project-status.sh`.
+- Touch other issues or their PRs, change labels, move board cards, close or reopen issues
+  (the workflows do that).
+- Work on issues labeled `human` (design and manual QA tasks).
+- Add dependencies outside spec §19, external runtime resources, analytics, or anything that sends
+  data off the device.
+- Commit secrets, tokens or `.env` files.
+- Include more than one task in a PR, or mix code with spec changes.
