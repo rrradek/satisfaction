@@ -1,0 +1,41 @@
+# Dispatcher: every 15 min (and on demand) starts agents on cards in "Todo"
+# whose dependencies are closed, within MAX_PARALLEL, and retries failed runs.
+# No AI here: plain gh scripts. Uses PROJECT_TOKEN, because label events made
+# with GITHUB_TOKEN would not trigger claude-build.yml.
+name: Dispatcher
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only print decisions, change nothing"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dispatcher
+  cancel-in-progress: false
+
+jobs:
+  dispatch:
+    if: vars.AGENTS_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      - name: Dispatch
+        env:
+          GH_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+          MAX_PARALLEL: ${{ vars.MAX_PARALLEL || '2' }}
+          MAX_RETRIES: "2"
+          RETRY_COOLDOWN_MIN: "30"
+          DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
+        run: bash scripts/dispatch.sh
