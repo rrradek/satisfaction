@@ -47,7 +47,7 @@ jobs:
           read -r head head_repo < <(gh pr view "$PR" --repo "$REPO" --json headRefName,headRepository,headRepositoryOwner \
             --jq '"\(.headRefName) \(.headRepositoryOwner.login)/\(.headRepository.name)"')
           if [[ "$head" != agent/* ]] || [ "$head_repo" != "$REPO" ]; then
-            gh pr comment "$PR" --repo "$REPO" --body "ℹ️ Agent-poprawiacz obsługuje tylko PR-y agentów (gałęzie \`agent/*\` w tym repo)." >/dev/null
+            gh pr comment "$PR" --repo "$REPO" --body "ℹ️ The fixer agent only works on agent PRs (\`agent/*\` branches in this repository)." >/dev/null
             echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
           echo "skip=false" >> "$GITHUB_OUTPUT"
@@ -134,7 +134,7 @@ jobs:
                Commit with `git add` + `git commit` (English messages).
             5. Finish with the structured output: `status` "done" (fixes committed, checks pass),
                "question" (you need the product owner's decision) or "failed" (checks cannot pass);
-               `summary`: what you changed per point, in Polish, as a short Markdown list.
+               `summary`: what you changed per point, in English, as a short Markdown list.
             Never write "@claude" anywhere.
           claude_args: >-
             --model ${{ steps.ctx.outputs.model }}
@@ -165,18 +165,18 @@ jobs:
           stop_for_human() {
             gh pr edit "$PR" --repo "$REPO" --add-label needs-human >/dev/null
             [ -z "$ISSUE" ] || gh issue edit "$ISSUE" --repo "$REPO" --add-label needs-human >/dev/null
-            say "🛑 Agent-poprawiacz ($MODEL): $1
+            say "🛑 Fixer agent ($MODEL): $1
 
           ${summary}
 
-          Karta przeniesiona do **Needs you**. Log: $RUN_URL"
+          Card moved to **Needs you**. Log: $RUN_URL"
             card "Needs you"
           }
 
           if [ "$CLAUDE_OUTCOME" != "success" ] || [ -z "$status" ]; then
-            stop_for_human "przebieg zakończył się błędem albo bez wyniku (timeout, limit tur, limit subskrypcji?)."; exit 0
+            stop_for_human "the run failed or ended without a result (timeout, turn limit, subscription limit?)."; exit 0
           fi
-          [ "$status" = "done" ] || { stop_for_human "zakończył ze statusem \`$status\`."; exit 0; }
+          [ "$status" = "done" ] || { stop_for_human "finished with status \`$status\`."; exit 0; }
 
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
@@ -185,15 +185,15 @@ jobs:
           fi
           git fetch -q origin "$HEAD"
           if [ "$(git rev-list --count "origin/$HEAD..HEAD")" = "0" ]; then
-            stop_for_human "nie wprowadził żadnych zmian."; exit 0
+            stop_for_human "made no changes."; exit 0
           fi
           if ! bad=$(bash "$OPS/guard-paths.sh" origin/main); then
-            stop_for_human "zmienił pliki, których nie wolno mu ruszać, więc nic nie zostało wypchnięte: \`$(printf '%s' "$bad" | tr '\n' ' ')\`"; exit 0
+            stop_for_human "changed files it must not touch, so nothing was pushed: \`$(printf '%s' "$bad" | tr '\n' ' ')\`"; exit 0
           fi
 
           # PROJECT_TOKEN push: triggers CI and the next review (a GITHUB_TOKEN push would not).
           git -c core.hooksPath=/dev/null push -q "https://x-access-token:${PROJECT_TOKEN}@github.com/${REPO}.git" "HEAD:refs/heads/${HEAD}"
-          say "🔧 **Poprawki wypchnięte** (runda $ROUND, model \`$MODEL\`). Za chwilę kolejna recenzja.
+          say "🔧 **Fixes pushed** (round $ROUND, model \`$MODEL\`). The next review starts shortly.
 
           $summary"
           card "Code review"

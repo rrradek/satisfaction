@@ -37,7 +37,10 @@ public/                 manifest.webmanifest, sw.js, icons
 
 ## Code style
 
-- Code, identifiers, comments, commit messages, branch names: **English**. UI texts: Polish, from the spec.
+- Everything on GitHub is in **English**: code, identifiers, comments, commit messages, branch names,
+  PR titles and bodies, issue comments, review comments and `summary` outputs.
+- The only exception is the app's UI texts: they stay **Polish**, copied verbatim from the spec. When you
+  quote a UI text in English prose, keep the Polish original in quotes (e.g. the button „Rozpocznij sesję”).
 - Time always enters domain logic as an argument `now: number` (ms epoch). Never call `Date.now()` or
   `new Date()` without arguments inside `src/domain`. Tests never depend on the real clock.
 - Small, focused modules and functions. Follow the file names suggested in the task ("Files likely touched").
@@ -72,23 +75,23 @@ Follow the prompt you were given; this section describes the result it must prod
 5. Run the four checks. Fix until green.
 6. **One** PR to `main` (opened by the workflow from your `pr_title` and `pr_body`):
    - **Title:** `#<N>: <short title>` (e.g. `#7: Time formatting and Polish plurals`).
-   - **Body** (prose in Polish, for the product owner), in this order:
+   - **Body** (English), in this order:
 
 ```
 Closes #<N>
 
-## Co zmienia ten PR
+## What this PR changes
 <2–5 bullet points>
 
-## Jak przetestować
+## How to test
 <exact steps for a manual check in the browser: what to click, what should be visible;
  commands to run; mention anything that cannot be verified automatically>
 
-## Kryteria akceptacji
+## Acceptance criteria
 - [x] <criterion copied from the issue> — <how it is met / which test covers it>
 - [ ] <criterion not met yet> — <why>
 
-## Sprawdzenia
+## Checks
 - [x] npm run typecheck
 - [x] npm run lint
 - [x] npm test
