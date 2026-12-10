@@ -71,6 +71,7 @@ jobs:
           git switch -c "$branch"
 
       - name: Card → Agent working
+        continue-on-error: true   # the board is bookkeeping; never block the work on it
         env:
           GH_TOKEN: ${{ secrets.PROJECT_TOKEN }}
         run: bash "$RUNNER_TEMP/ops/project-status.sh" "$ISSUE" "Agent working"
@@ -130,7 +131,7 @@ jobs:
         run: |
           set -euo pipefail
           OPS="$RUNNER_TEMP/ops"
-          card() { GH_TOKEN="$PROJECT_TOKEN" bash "$OPS/project-status.sh" "$ISSUE" "$1"; }
+          card() { GH_TOKEN="$PROJECT_TOKEN" bash "$OPS/project-status.sh" "$ISSUE" "$1" || echo "::warning::could not move the card to $1"; }
           note() { gh issue comment "$ISSUE" --repo "$REPO" --body "$1" >/dev/null; }
           trap 'gh issue edit "$ISSUE" --repo "$REPO" --remove-label "agent:build" >/dev/null || true' EXIT
 

@@ -107,7 +107,10 @@ for issue in $ISSUES; do
       -f p="$PROJECT_ID" -f c="$ISSUE_ID" --jq '.data.addProjectV2ItemById.item.id')
   fi
 
-  gh project item-edit --id "$ITEM_ID" --project-id "$PROJECT_ID" \
-    --field-id "$FIELD_ID" --single-select-option-id "$OPTION_ID" >/dev/null
+  gh api graphql -f query='
+    mutation($p: ID!, $i: ID!, $f: ID!, $o: String!) {
+      updateProjectV2ItemFieldValue(input: {projectId: $p, itemId: $i, fieldId: $f,
+        value: {singleSelectOptionId: $o}}) { projectV2Item { id } }
+    }' -f p="$PROJECT_ID" -f i="$ITEM_ID" -f f="$FIELD_ID" -f o="$OPTION_ID" >/dev/null
   echo "project-status: #$issue -> $STATUS"
 done

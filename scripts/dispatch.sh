@@ -40,7 +40,7 @@ else
   PROJECT_ID=$(printf '%s\n' "$projects" | cut -f1)
 fi
 
-# --- All board items: number <TAB> state <TAB> status <TAB> ,labels, ----------
+# --- All board items: number <TAB> state <TAB> status <TAB> ,labels, <TAB> status-changed-at
 items=""
 cursor=""
 while :; do
@@ -50,14 +50,14 @@ while :; do
         items(first: 100, after: $after) {
           pageInfo { hasNextPage endCursor }
           nodes {
-            status: fieldValueByName(name: "Status") { ... on ProjectV2ItemFieldSingleSelectValue { name } }
+            status: fieldValueByName(name: "Status") { ... on ProjectV2ItemFieldSingleSelectValue { name updatedAt } }
             content { ... on Issue { number state repository { nameWithOwner } labels(first: 30) { nodes { name } } } }
           }
         }
       } }
     }' -f id="$PROJECT_ID" ${cursor:+-f after="$cursor"} \
     --jq ".data.node.items | (.nodes[] | select(.content.number != null and .content.repository.nameWithOwner == \"$REPO\")
-          | \"\(.content.number)\t\(.content.state)\t\(.status.name // \"\")\t,\([.content.labels.nodes[].name] | join(\",\")),\"),
+          | \"\(.content.number)\t\(.content.state)\t\(.status.name // \"\")\t,\([.content.labels.nodes[].name] | join(\",\")),\t\(.status.updatedAt // \"\")\"),
           \"__CURSOR__\t\(.pageInfo.hasNextPage)\t\(.pageInfo.endCursor // \"\")\"")
   items="$items$(printf '%s\n' "$page" | grep -v '^__CURSOR__')"$'\n'
   meta=$(printf '%s\n' "$page" | grep '^__CURSOR__')
@@ -70,7 +70,7 @@ has_label() { case "$1" in *",$2,"*) return 0 ;; *) return 1 ;; esac; }
 
 # --- Active work ---------------------------------------------------------------
 active=0
-while IFS=$'\t' read -r num state status labels; do
+while IFS=$'\t' read -r num state status labels status_at; do
   [ -n "$num" ] && [ "$state" = "OPEN" ] || continue
   if [ "$status" = "Agent working" ] || [ "$status" = "Code review" ] || has_label "$labels" "agent:build"; then
     active=$((active + 1))
@@ -106,17 +106,32 @@ deps_closed() {  # prints unmet deps; returns 1 if any
   [ -z "$unmet" ] || { echo "$unmet"; return 1; }
 }
 
+# True if the card's Status was set after the issue last got agent:failed / needs-human,
+# i.e. a person moved it (back) to Todo. A card that stayed in Todo because a workflow
+# could not move it is NOT a fresh order; treating it as one would loop forever.
+moved_after_failure() {  # $1 issue, $2 status updatedAt (ISO 8601, UTC)
+  local failed_at
+  failed_at=$(gh api graphql -f query='
+    query($owner: String!, $name: String!, $n: Int!) {
+      repository(owner: $owner, name: $name) { issue(number: $n) {
+        timelineItems(itemTypes: [LABELED_EVENT], last: 50) { nodes { ... on LabeledEvent { createdAt label { name } } } } } }
+    }' -f owner="$OWNER" -f name="$NAME" -F n="$1" \
+    --jq '[.data.repository.issue.timelineItems.nodes[] | select(.label.name == "agent:failed" or .label.name == "needs-human") | .createdAt] | max // ""')
+  [ -n "$2" ] && [[ "$2" > "$failed_at" ]]
+}
+
 start_build() {  # $1 issue
   act gh issue edit "$1" --repo "$REPO" --add-label "agent:build" >/dev/null
 }
 
 # --- 1. Retries of failed runs -----------------------------------------------
-while IFS=$'\t' read -r num state status labels; do
+while IFS=$'\t' read -r num state status labels status_at; do
   [ -n "$num" ] && [ "$state" = "OPEN" ] || continue
   has_label "$labels" "agent:failed" || continue
   has_label "$labels" "human" && continue
   has_label "$labels" "needs-human" && continue
-  [ "$status" = "Todo" ] && continue   # handled below as a fresh order
+  # A person moved it back to Todo after the failure: handled below as a fresh order.
+  [ "$status" = "Todo" ] && moved_after_failure "$num" "$status_at" && continue
 
   m=$(markers "$num")
   # Count retries since the last manual reset.
@@ -147,7 +162,7 @@ while IFS=$'\t' read -r num state status labels; do
 done <<< "$items"
 
 # --- 2. New work from Todo -----------------------------------------------------
-while IFS=$'\t' read -r num state status labels; do
+while IFS=$'\t' read -r num state status labels status_at; do
   [ -n "$num" ] && [ "$state" = "OPEN" ] && [ "$status" = "Todo" ] || continue
   has_label "$labels" "agent:build" && continue
   if has_label "$labels" "human"; then
@@ -169,6 +184,10 @@ while IFS=$'\t' read -r num state status labels; do
   fi
   # Moving a card to Todo is a fresh order: clear earlier failure state.
   if has_label "$labels" "agent:failed" || has_label "$labels" "needs-human"; then
+    if ! moved_after_failure "$num" "$status_at"; then
+      log "#$num: in Todo but not moved since it failed; not a fresh order (move it out of Todo and back to restart)"
+      continue
+    fi
     for l in agent:failed needs-human; do
       has_label "$labels" "$l" && act gh issue edit "$num" --repo "$REPO" --remove-label "$l" >/dev/null
     done
