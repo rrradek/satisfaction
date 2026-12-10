@@ -408,6 +408,7 @@ Klucz ma wersję. Zmiana struktury po pierwszym codziennym użyciu wymaga migrac
 | Style | zwykły CSS + zmienne CSS (tokeny z §4), bez frameworka |
 | Daty | `Intl.DateTimeFormat('pl-PL')` + własne helpery, bez biblioteki dat |
 | Testy | Vitest + `fake-indexeddb` |
+| Lint | ESLint, flat config z szablonu Vite (`@eslint/js`, `typescript-eslint`, `eslint-plugin-react-hooks`, `eslint-plugin-react-refresh`, `globals`); bez Prettiera. Komentarze `eslint-disable` niedozwolone |
 
 ## 20. Komendy, struktura, styl kodu
 
@@ -418,6 +419,7 @@ npm run preview     # vite preview (test PWA i offline na buildzie)
 npm test            # vitest run
 npm run test:watch  # vitest
 npm run typecheck   # tsc -b --noEmit
+npm run lint        # eslint .
 ```
 
 ```
@@ -476,14 +478,14 @@ export function finishRun(state: AppState, now: number): { state: AppState; entr
 9. Aplikacja instaluje się w Chrome jako osobne okno i działa po odłączeniu sieci (przeładowanie w trybie offline).
 10. Sesja 1-minutowa przy oknie schowanym za innym programem na pełnym ekranie: dzwonek gra o czasie (±2 s).
 11. Widok tygodnia i miesiąca przy 5000 wpisów (ok. 3 lata) otwiera się w < 200 ms.
-12. `npm run typecheck` i `npm test` przechodzą.
+12. `npm run typecheck`, `npm run lint` i `npm test` przechodzą.
 
 ## 23. Granice, Deferred i decyzje
 
 **Zawsze:**
 - teksty UI dokładnie jak w tej specyfikacji;
 - czas liczony z timestampów;
-- `npm run typecheck && npm test` przed commitem;
+- `npm run typecheck && npm run lint && npm test` przed commitem;
 - zmiana zachowania najpierw w specyfikacji, potem w kodzie.
 
 **Najpierw zapytaj:**

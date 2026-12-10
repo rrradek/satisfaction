@@ -2,7 +2,7 @@
 
 Plan: `tasks/plan.md` · Spec: `docs/specs/satisfaction-mvp.md`
 
-Wspólne dla każdego taska (Definition of Done): `npm run typecheck && npm test` przechodzą, teksty UI co do znaku ze specu, czas zawsze z argumentu `now` w domenie, commit dopiero po zielonych testach (§23).
+Wspólne dla każdego taska (Definition of Done): `npm run typecheck && npm run lint && npm test` przechodzą, teksty UI co do znaku ze specu, czas zawsze z argumentu `now` w domenie, commit dopiero po zielonych testach (§23).
 
 Taski designu (D1–D3) kończą się makietą w `docs/design/` zatwierdzoną przez Radka. Taski UI, które od nich zależą, odtwarzają makietę. Zmiana tekstu lub zachowania wynikająca z designu → najpierw zmiana specu.
 
@@ -15,7 +15,7 @@ Taski designu (D1–D3) kończą się makietą w `docs/design/` zatwierdzoną pr
 **Description:** Vite 7 + React 19 + TypeScript (strict) + Vitest + `fake-indexeddb` + `idb`, komendy z §20, struktura katalogów z §20. `tokens.css` z kolorami i paletą §4, font systemowy, reguły 44 px / focus / `prefers-reduced-motion` / niskie okno ≤ 640 px. `App` renderuje pustą kolumnę 460 px na ciemnym tle.
 
 **Acceptance criteria:**
-- [ ] Wszystkie komendy z §20 działają (`dev`, `build`, `preview`, `test`, `test:watch`, `typecheck`)
+- [ ] Wszystkie komendy z §20 działają (`dev`, `build`, `preview`, `test`, `test:watch`, `typecheck`, `lint`)
 - [ ] Zależności tylko z §19; brak zasobów z sieci w runtime
 - [ ] Tło `#29292b`, kolumna max 460 px wyśrodkowana, `<title>` „Satisfaction”, `lang="pl"`
 
