@@ -24,7 +24,7 @@ SUMMARY="${GITHUB_STEP_SUMMARY:-/dev/null}"
 
 log() { echo "$*"; echo "- $*" >> "$SUMMARY"; }
 act() {  # run a mutating command unless DRY_RUN
-  if [ "$DRY_RUN" = "1" ]; then echo "  [dry-run] $*"; else "$@"; fi
+  if [ "$DRY_RUN" = "1" ]; then echo "  [dry-run] $*" >&2; else "$@"; fi
 }
 
 # --- Project linked to the repo ----------------------------------------------
