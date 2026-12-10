@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Satisfaction · timer design v2 (D1)</title>
+<!--
+  Static reference mockup of every timer state, design v2 "natywny instrument" (issue #16).
+  The binding description is the spec (docs/specs/satisfaction-mvp.md §4–§13); this page shows it.
+  Works offline: no fonts, scripts or images from the network. Icons come from docs/design/icons.svg (copied inline below).
+  Values are illustrative: 45 min session started 10:44, intent „Szkic odcinka o kalendarzu”, two sessions today.
+-->
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:#1c1c1e;color:#f2f2f3;font:15px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.page{padding:32px 40px 64px}
+.page>h1{font-size:28px;font-weight:600;margin:0 0 6px}
+.page>p{margin:0 0 8px;color:#a1a1a7;max-width:900px}
+h2{font-size:20px;font-weight:600;margin:40px 0 16px}
+.grid{display:flex;flex-wrap:wrap;gap:40px 32px;align-items:flex-start}
+figure{margin:0;width:460px}
+figcaption{font-size:13px;color:#a1a1a7;margin-bottom:8px;min-height:36px}
+figcaption b{color:#f2f2f3;font-weight:600}
+
+/* one timer window; colors come from per-phase variables set on .app */
+.app{width:460px;position:relative;overflow:hidden;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;gap:12px;padding:16px 16px 20px;border-radius:10px;box-shadow:0 0 0 1px #3a3a3e}
+.app.low{gap:8px;padding:10px 16px 14px}
+button,input,select{font:inherit;color:inherit}
+svg.i{width:20px;height:20px;display:block}
+header{position:relative;display:grid;grid-template-columns:96px minmax(0,1fr) 96px;align-items:center}
+.left{position:relative;display:flex}
+.right{display:flex;justify-content:flex-end;gap:8px}
+.ib{width:44px;height:44px;border:0;border-radius:10px;background:var(--tool);display:grid;place-items:center;padding:0}
+.dots{justify-self:center;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;border:0;border-radius:999px;background:var(--tool);padding:0 14px;min-height:32px}
+.dots i{display:block;width:9px;height:9px;border-radius:50%}
+.today{grid-column:1/-1;text-align:center;font-size:13px;font-weight:500;color:var(--mute);margin-top:8px}
+.app h1{font-size:28px;font-weight:600;letter-spacing:-.01em;line-height:1.12;margin:2px 0 0;text-align:center;text-wrap:balance}
+.proj{position:relative;display:flex;justify-content:center;z-index:5}
+.pick{display:flex;align-items:center;gap:9px;height:44px;padding:0 12px 0 14px;border:0;border-radius:10px;background:var(--pill);box-shadow:inset 0 0 0 1px var(--hair);font-weight:500}
+.sq{flex:none;width:10px;height:10px;border-radius:3px}
+.intent{width:100%;height:52px;flex:none;border-radius:12px;background:var(--panel);border:0;box-shadow:inset 0 0 0 1px var(--hair);font-size:17px;text-align:center;padding:0 18px}
+.low .intent{height:44px}
+.intent::placeholder{color:#7c7c82}
+.card{flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:12px;padding:14px;border-radius:20px;background:var(--card);box-shadow:inset 0 0 0 1px var(--hair)}
+.low .card{gap:8px;padding:10px}
+.dialbox{position:relative;flex:1 1 0;min-height:210px}
+.dialbox svg{position:absolute;inset:0;width:100%;height:100%}
+.trow{display:flex;align-items:center;justify-content:center;gap:18px}
+.st{width:44px;height:44px;border-radius:10px;border:0;background:var(--bezel);font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;padding:0}
+.time{font-family:ui-rounded,"SF Pro Rounded",-apple-system,system-ui,sans-serif;font-size:52px;font-weight:300;letter-spacing:-.02em;line-height:1;font-variant-numeric:tabular-nums}
+.low .time{font-size:44px}
+.range{display:flex;align-items:center;justify-content:center;gap:12px;height:44px;border-radius:10px;background:var(--seg);padding:0 4px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.range .m{color:var(--mute)}
+.range svg{width:16px;height:16px;color:var(--mute)}
+.endbtn{height:34px;padding:0 14px;border:0;border-radius:7px;background:var(--segon);box-shadow:0 1px 2px rgba(0,0,0,.25);font-weight:600}
+.endin{height:34px;width:7.2em;border:0;border-radius:7px;background:var(--bg);box-shadow:0 0 0 2px var(--pc);text-align:center;font-weight:600}
+.err{display:flex;align-items:center;justify-content:center;gap:7px;font-size:13px;font-weight:500;color:#ffb1b4;margin:-2px 0}
+.err svg{width:15px;height:15px}
+.acts{display:flex;flex-direction:column;gap:8px}
+.cta{width:100%;height:54px;border-radius:14px;border:0;background:var(--ctabg);color:var(--ctaink);font-weight:600;font-size:17px;box-shadow:var(--ctash)}
+.low .cta{height:48px}
+.sec{width:100%;min-height:44px;border-radius:12px;border:0;background:var(--bezel);font-weight:500}
+.txt{width:100%;min-height:44px;border:0;background:none;color:var(--seccol)}
+
+/* popovers */
+.pop{position:absolute;top:54px;box-sizing:border-box;background:#3a3a3e;border:1px solid #545459;border-radius:12px;box-shadow:0 18px 40px rgba(0,0,0,.5);color:#f2f2f3;z-index:6}
+.bell{left:0;width:272px;padding:14px;display:grid;gap:10px}
+.bell .nub{position:absolute;top:-7px;left:15px;width:12px;height:12px;background:#3a3a3e;border-left:1px solid #545459;border-top:1px solid #545459;transform:rotate(45deg)}
+.bell label{font-size:13px;font-weight:600}
+.bell select{height:44px;border-radius:8px;border:0;background:#4a4a4f;padding:0 10px}
+.bell button{height:44px;border-radius:8px;border:0;background:rgba(255,255,255,.08)}
+.bell p{margin:0;font-size:12px;color:#a1a1a7;line-height:1.4}
+.menu,.form{left:50%;transform:translateX(-50%);width:300px}
+.menu{padding:5px}
+.row{display:flex;align-items:center;gap:2px}
+.row .p{flex:1;display:flex;align-items:center;gap:10px;min-height:44px;padding:0 8px;border:0;border-radius:7px;background:none;text-align:left}
+.row .p.on{background:rgba(255,255,255,.06)}
+.row .ck{flex:none;width:16px;display:grid;place-items:center}
+.row .ck svg{width:14px;height:14px}
+.row .ed{width:44px;height:44px;border:0;border-radius:7px;background:none;color:#a1a1a7;display:grid;place-items:center;padding:0}
+.row .ed svg{width:16px;height:16px}
+.sep{height:1px;background:#545459;margin:5px 8px}
+.add{width:100%;min-height:44px;border:0;border-radius:7px;background:none;text-align:left;padding:0 8px 0 34px}
+.note{font-size:12px;color:#a1a1a7;padding:8px 10px 6px 34px;margin:0}
+.form{padding:14px}
+.form label{display:block;font-size:13px;font-weight:600;margin-bottom:8px}
+.form input{width:100%;height:44px;border-radius:8px;border:0;box-shadow:inset 0 0 0 1px #5a5a5f;background:#2b2b2e;padding:0 12px}
+.sw{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;margin:14px 0}
+.sw button{aspect-ratio:1;border-radius:8px;border:0;padding:0;display:grid;place-items:center}
+.sw button svg{width:14px;height:14px}
+.sw button.on{box-shadow:0 0 0 2px #3a3a3e,0 0 0 4px #f2f2f3}
+.sw button:disabled{opacity:.18}
+.fa{display:flex;gap:8px;justify-content:flex-end}
+.fa button{height:44px;padding:0 14px;border-radius:8px;border:0;background:rgba(255,255,255,.08)}
+.fa .del{margin-right:auto;background:none;color:#ff8a8f}
+.fa .ok{background:var(--pc);color:var(--on);font-weight:600}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="icon-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M18 15.5V11a6 6 0 0 0-12 0v4.5L4.5 18h15z"/><path d="M10 21h4"/></symbol>
+    <symbol id="icon-cup" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h11v7a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z"/><path d="M16 10h2a2.5 2.5 0 0 1 0 5h-2"/><path d="M9 3.5c0 1 1 1.3 1 2.3M12.5 3.5c0 1 1 1.3 1 2.3"/></symbol>
+    <symbol id="icon-calendar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/><circle cx="8.5" cy="14.5" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="14.5" r="1" fill="currentColor" stroke="none"/><circle cx="15.5" cy="14.5" r="1" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="icon-pencil" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 4.5l4 4L9 19H5v-4z"/></symbol>
+    <symbol id="icon-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></symbol>
+    <symbol id="icon-selector" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 9l4-4 4 4M8 15l4 4 4-4"/></symbol>
+    <symbol id="icon-arrow-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15M14 6.5l5.5 5.5-5.5 5.5"/></symbol>
+    <symbol id="icon-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5"/><circle cx="12" cy="16.5" r="1" fill="currentColor" stroke="none"/></symbol>
+  </defs>
+</svg>
+
+<main class="page">
+  <h1>Timer · design v2 „natywny instrument”</h1>
+  <p>Reference for issue #16. The spec (§4–§13) is binding; this page shows every state of the timer screen at 460 px. Colors, dial geometry and texts follow the spec; times and the intent are sample values.</p>
+  <section><h2>Phases (§7, §9, §11, §12)</h2><div class="grid" id="g1"></div></section>
+  <section><h2>Menus, popovers and messages (§8, §10, §13)</h2><div class="grid" id="g2"></div></section>
+  <section><h2>Low window (≤ 640 px) and focus</h2><div class="grid" id="g3"></div></section>
+</main>
+
+<script>
+(() => {
+const PAL = [['blue','#4f46e5','indygo'],['green','#22b35e','zielony'],['orange','#f2801f','pomarańczowy'],['red','#e5484d','czerwony'],['purple','#8b5cf6','fioletowy'],['yellow','#e3b500','żółty'],['teal','#12a5b5','turkusowy'],['pink','#e0489a','różowy']];
+const hex = (k) => (PAL.find((p) => p[0] === k) || PAL[0])[1];
+const rgb = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+const rgba = (h, o) => { const c = rgb(h); return `rgba(${c[0]},${c[1]},${c[2]},${o})`; };
+const lum = (h) => { const c = rgb(h); return (c[0] * 299 + c[1] * 587 + c[2] * 114) / 1000; };
+const onOf = (h) => lum(h) > 165 ? '#1d1d1f' : '#ffffff';
+const icon = (id, cls = 'i') => `<svg class="${cls}" aria-hidden="true"><use href="#icon-${id}"/></svg>`;
+
+/* dial, spec §6 */
+const R = 66;
+const pt = (r, a) => [(r * Math.sin(a)).toFixed(2), (-r * Math.cos(a)).toFixed(2)];
+const sector = (f) => {
+  if (f <= 0) return '';
+  if (f >= 0.9999) return `M0,${-R}A${R},${R} 0 1 1 0,${R}A${R},${R} 0 1 1 0,${-R}Z`;
+  const a = f * 2 * Math.PI, p = pt(R, a);
+  return `M0,0L0,${-R}A${R},${R} 0 ${a > Math.PI ? 1 : 0} 1 ${p[0]},${p[1]}Z`;
+};
+const arc = (r, f) => {
+  if (f <= 0) return '';
+  f = Math.min(f, 0.9999);
+  const a = f * 2 * Math.PI, p = pt(r, a);
+  return `M0,${-r}A${r},${r} 0 ${a > Math.PI ? 1 : 0} 1 ${p[0]},${p[1]}`;
+};
+let thin = '', thick = '';
+for (let i = 0; i < 60; i++) {
+  const a = i * Math.PI / 30, r1 = i % 15 === 0 ? 80 : i % 5 === 0 ? 86 : 92;
+  const p1 = pt(r1, a), p2 = pt(99, a), seg = `M${p1[0]},${p1[1]}L${p2[0]},${p2[1]}`;
+  if (i % 5 === 0) thick += seg; else thin += seg;
+}
+function dial(min, col, tick, hand, full, ovMin) {
+  const f = full ? 1 : Math.min(min, 60) / 60;
+  const hp = pt(84, (min >= 60 ? (min % 60) / 60 : f) * 2 * Math.PI);
+  const over = full ? arc(75, ovMin / 60) : (min > 60 ? arc(75, (min - 60) / 60) : '');
+  return `<svg viewBox="-110 -110 220 220" role="slider" aria-label="Długość sesji w minutach" aria-valuenow="${Math.round(min)}">
+    <path d="${thin}" stroke="${tick}" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+    <path d="${thick}" stroke="${tick}" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+    <circle r="66" fill="${col}" opacity=".2"/><path d="${sector(f)}" fill="${col}"/>
+    <path d="${over}" fill="none" stroke="${col}" stroke-width="5" stroke-linecap="round"/>
+    ${hand ? `<line x1="0" y1="0" x2="${hp[0]}" y2="${hp[1]}" stroke="${col}" stroke-width="13" stroke-linecap="round" opacity=".22"/>
+    <line x1="0" y1="0" x2="${hp[0]}" y2="${hp[1]}" stroke="${col}" stroke-width="4.5" stroke-linecap="round"/>
+    <circle r="15.5" fill="#fff" opacity=".28"/><circle r="10.5" fill="#ddd7d7"/>` : ''}
+  </svg>`;
+}
+
+function frame(st, color = 'blue') {
+  const [ph, v = ''] = st.split('-');
+  const pc = hex(color), on = onOf(pc);
+  const isIdle = ph === 'idle', isRun = ph === 'run', isDone = ph === 'done', isBreak = ph === 'break';
+  const low = v === 'low';
+
+  /* §4 base colors, break and done variants */
+  const c = { bg: '#29292b', panel: '#313134', ink: '#f2f2f3', mute: '#a1a1a7', tick: '#d6d6da', hair: 'rgba(255,255,255,.07)', tool: 'rgba(255,255,255,.06)', bezel: 'rgba(255,255,255,.08)', card: '#2e2e31', seg: 'rgba(0,0,0,.28)', segon: '#4a4a4e', pill: '#313134' };
+  if (isBreak) Object.assign(c, { bg: '#48484b', panel: '#525256', card: '#4e4e52', hair: 'rgba(255,255,255,.09)', segon: '#626267', pill: '#525256' });
+  if (isDone) Object.assign(c, { bg: pc, ink: on, mute: rgba(on, .75), tick: on, panel: rgba(on, .12), hair: rgba(on, .18), tool: rgba(on, .14), bezel: rgba(on, .16), card: rgba(on, .1), seg: rgba(on, .12), segon: rgba(on, .2), pill: rgba(on, .12) });
+
+  let min = 45, dialCol = pc, hand = true, full = false, ovMin = 0, time = '45:00';
+  let title = 'Jaki jest twój cel?', cta = 'Rozpocznij sesję', rs = '10:44', re = '11:29', split = true, end = v === 'endedit' ? 'edit' : 'btn';
+  if (isRun) { min = 32.3; time = '32:18'; title = 'Szkic odcinka o kalendarzu'; end = 'plain'; cta = v === 'paused' ? 'Wznów' : 'Pauza'; if (v === 'paused') { rs = 'Pauza · 10:44'; re = '11:41'; } }
+  if (isDone) { dialCol = on; hand = false; full = true; title = 'Sesja zakończona'; cta = 'Przerwa 5 min'; split = false; if (v === 'over') { ovMin = 7.2; time = '52:12'; rs = 'Plan 45 min · +07:12 ponad plan'; } else rs = 'Koniec o 11:29'; }
+  if (isBreak) { title = 'Przerwa'; cta = 'Zacznij nową sesję'; split = false; if (v === 'over') { dialCol = '#b4b4b9'; min = 100 / 60; time = '06:40'; rs = 'Plan 5 min · ponad plan +01:40'; } else { dialCol = '#ececee'; min = 3.2; time = '03:12'; rs = 'Przerwa do 11:34'; } }
+
+  /* §13 dots */
+  let lit = ['#4f46e5', '#f2801f'];
+  if (isDone || v === 'autosave') lit = lit.concat([pc]);
+  if (v === 'today') lit = ['#4f46e5', '#f2801f', '#4f46e5'];
+  const dots = Array.from({ length: Math.max(8, lit.length) }, (_, i) => `<i style="background:${isDone ? (lit[i] ? on : rgba(on, .3)) : (lit[i] || '#5a5a5f')}"></i>`).join('');
+
+  let ctaBg = pc, ctaInk = on, ctaSh = `inset 0 1px 0 rgba(255,255,255,.18),0 6px 18px ${rgba(pc, .35)}`;
+  if (isDone) { ctaBg = on; ctaInk = pc; ctaSh = '0 6px 18px rgba(0,0,0,.18)'; }
+  if (isBreak) { ctaBg = '#f0f0f2'; ctaInk = '#232325'; ctaSh = 'none'; }
+  if (v === 'focus') ctaSh = `0 0 0 3px ${c.bg},0 0 0 6px ${rgba(pc, .75)}`;
+  const err = v === 'error' ? 'Maksymalnie 3 godziny od teraz' : v === 'autosave' ? 'Sesja zapisana automatycznie po godzinie pauzy' : '';
+  const bellOff = v === 'today';
+
+  /* §8 project menu and form */
+  const base = [['Focus Doubler', 'blue'], ['Kanał YouTube', 'orange']];
+  const list = v === 'menufull' ? base.concat([['Podcast', 'green'], ['Newsletter', 'red'], ['Strona www', 'purple'], ['Kurs online', 'teal'], ['Administracja', 'pink']]) : base;
+  const menu = `<div class="pop menu">${list.map((p, i) => `<div class="row"><button class="p${i ? '' : ' on'}"><span class="ck">${i ? '' : icon('check', '')}</span><span class="sq" style="background:${hex(p[1])}"></span><span>${p[0]}</span></button><button class="ed" aria-label="Edytuj ${p[0]}">${icon('pencil', '')}</button></div>`).join('')}
+    <div class="sep"></div>${v === 'menufull' ? '<p class="note">Maksymalnie 7 projektów</p>' : '<button class="add">+ Nowy projekt</button>'}</div>`;
+  const editing = v === 'edit', selKey = editing ? 'orange' : 'green', used = editing ? ['blue'] : ['blue', 'orange'];
+  const form = `<form class="pop form"><label>${editing ? 'Edytuj projekt' : 'Nowy projekt'}</label>
+    <input placeholder="Nazwa projektu" maxlength="28" value="${editing ? 'Kanał YouTube' : ''}">
+    <div class="sw">${PAL.map((p) => `<button type="button" aria-label="${p[2]}" class="${p[0] === selKey ? 'on' : ''}" style="background:${p[1]};color:${onOf(p[1])}" ${used.includes(p[0]) ? 'disabled' : ''}>${p[0] === selKey ? icon('check', '') : ''}</button>`).join('')}</div>
+    <div class="fa">${editing ? '<button type="button" class="del">Usuń</button>' : ''}<button type="button">Anuluj</button><button type="button" class="ok">Zapisz</button></div></form>`;
+  const bell = `<div class="pop bell"><span class="nub"></span><label>Przypomnienie o skupieniu</label>
+    <select><option>Wyłączone</option><option>co 5 min</option><option selected>co 10 min</option><option>co 15 min</option><option>co 20 min</option><option>co 25 min</option></select>
+    <button type="button">Odsłuchaj dźwięk misy</button><p>Gra tylko w trakcie sesji. Pomija pauzę, przerwę i ostatnie 2 minuty sesji.</p></div>`;
+
+  const vars = Object.entries({ bg: c.bg, ink: c.ink, mute: c.mute, panel: c.panel, hair: c.hair, tool: c.tool, bezel: c.bezel, card: c.card, seg: c.seg, segon: c.segon, pill: c.pill, pc, on, ctabg: ctaBg, ctaink: ctaInk, ctash: ctaSh, seccol: isRun ? '#ff9a9e' : c.mute }).map(([k, val]) => `--${k}:${val}`).join(';');
+  const rangeEnd = end === 'btn' ? `<button class="endbtn" title="Kliknij i wpisz, do której godziny masz czas">${re}</button>` : end === 'edit' ? '<input class="endin" type="time" value="11:45" aria-label="Godzina końca sesji">' : `<span>${re}</span>`;
+
+  return `<div class="app${low ? ' low' : ''}" style="${vars};height:${low ? 640 : 860}px">
+  <header>
+    <div class="left">${isDone ? '' : `<button class="ib" aria-label="Przypomnienia o skupieniu" title="${bellOff ? 'Przypomnienia wyłączone' : 'Przypomnienie co 10 min'}" style="opacity:${bellOff ? .45 : 1}">${icon('bell')}</button>`}${v === 'bell' ? bell : ''}</div>
+    <button class="dots" aria-label="Licznik sesji z dzisiaj">${dots}</button>
+    <div class="right">${isIdle ? `<button class="ib" aria-label="Zrób przerwę teraz">${icon('cup')}</button>` : ''}<button class="ib" aria-label="Kalendarz">${icon('calendar')}</button></div>
+    ${v === 'today' ? '<div class="today">Dziś: 3 sesje · 2 h 15 min</div>' : ''}
+  </header>
+  <h1>${title}</h1>
+  ${isBreak ? '' : `<div class="proj"><button class="pick" ${isIdle ? 'aria-haspopup="true"' : 'disabled'}><span class="sq" style="background:${isDone ? on : pc}"></span><span>Focus Doubler</span>${isIdle ? `<svg class="i" style="width:14px;height:14px;opacity:.55" aria-hidden="true"><use href="#icon-selector"/></svg>` : ''}</button>${v === 'menu' || v === 'menufull' ? menu : ''}${v === 'edit' || v === 'new' ? form : ''}</div>`}
+  ${isIdle ? `<input class="intent" aria-label="Intencja" placeholder="Intencja" maxlength="80" value="${v === 'autosave' ? 'Szkic odcinka o kalendarzu' : ''}">` : ''}
+  <section class="card">
+    <div class="dialbox">${dial(min, dialCol, c.tick, hand, full, ovMin)}</div>
+    <div class="trow">${isIdle || isRun ? `<button class="st" aria-label="Odejmij 5 minut" style="visibility:${isRun ? 'hidden' : 'visible'}">−5</button>` : ''}<div class="time">${time}</div>${isIdle || isRun ? '<button class="st" aria-label="Dodaj 5 minut">+5</button>' : ''}</div>
+    <div class="range">${split ? `<span class="m">${rs}</span>${icon('arrow-right', '')}${rangeEnd}` : `<span>${rs}</span>`}</div>
+  </section>
+  ${err ? `<p class="err">${icon('alert', '')}<span>${err}</span></p>` : ''}
+  <div class="acts">
+    <button class="cta">${cta}</button>
+    ${isDone ? '<button class="sec">+5 min skupienia</button>' : ''}
+    ${isBreak ? '<button class="sec">+5 min przerwy</button>' : ''}
+    ${isRun ? '<button class="sec">Zakończ wcześniej i zapisz</button>' : ''}
+    ${isRun || isDone ? `<button class="txt">${isDone ? 'Pomiń przerwę' : v === 'confirm' ? 'Kliknij jeszcze raz, by przerwać' : 'Przerwij bez zapisu'}</button>` : ''}
+  </div>
+</div>`;
+}
+
+const groups = {
+  g1: [
+    ['idle', '<b>idle</b> · okno „Satisfaction”'],
+    ['run', '<b>run</b> · okno „32:18 · Focus Doubler”'],
+    ['run-paused', '<b>run, pauza</b>'],
+    ['done', '<b>done</b>, ciemny kolor projektu · okno „✓ Sesja zakończona”'],
+    ['done-over', '<b>done</b> po minucie · okno „✓ +07:12 ponad plan”'],
+    ['done', '<b>done</b>, jasny kolor projektu (tekst #1d1d1f)', 'yellow'],
+    ['break', '<b>break</b> · okno „Przerwa 03:12”'],
+    ['break-over', '<b>break</b> ponad plan · okno „Przerwa +01:40”'],
+  ],
+  g2: [
+    ['idle-menu', '<b>Menu projektów</b>'],
+    ['idle-menufull', '<b>Menu przy 7 projektach</b>'],
+    ['idle-edit', '<b>Formularz: Edytuj projekt</b> (zajęte kolory wyszarzone)'],
+    ['idle-new', '<b>Formularz: Nowy projekt</b> (pierwszy wolny kolor)'],
+    ['idle-bell', '<b>Okienko przypomnień</b>'],
+    ['idle-endedit', '<b>Wpisywanie godziny końca</b>'],
+    ['idle-error', '<b>Linia błędu</b> (znika po 3,5 s)'],
+    ['idle-autosave', '<b>Zapis po 60 min pauzy</b>'],
+    ['idle-today', '<b>Linia „Dziś”</b> + dzwonek wyłączony'],
+    ['run-confirm', '<b>Przerwij bez zapisu</b>: potwierdzenie (3 s)'],
+  ],
+  g3: [
+    ['idle-low', '<b>Niskie okno</b> (460 × 640)'],
+    ['idle-focus', '<b>Focus</b> na przycisku głównym'],
+  ],
+};
+for (const [id, items] of Object.entries(groups)) {
+  document.getElementById(id).innerHTML = items.map(([st, cap, col]) => `<figure><figcaption>${cap}</figcaption>${frame(st, col)}</figure>`).join('');
+}
+})();
+</script>
+</body>
+</html>
