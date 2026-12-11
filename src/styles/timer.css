@@ -1,0 +1,189 @@
+/* Timer screen, idle phase (spec §5–§7, design mockup D1 v2). */
+.timer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: calc(100vh - 2 * var(--space-5));
+}
+
+.timer-title {
+  margin: 2px 0 0;
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.12;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.intent {
+  width: 100%;
+  height: 52px;
+  flex: none;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+  color: var(--color-text);
+  font-size: 17px;
+  text-align: center;
+}
+
+.intent::placeholder {
+  color: #7c7c82;
+}
+
+.card {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: 14px;
+  border-radius: 20px;
+  background: #2e2e31;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+}
+
+.dial-box {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 210px;
+}
+
+.dial {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.dial:active {
+  cursor: grabbing;
+}
+
+.time-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+}
+
+.step-button {
+  width: var(--hit-target-min);
+  height: var(--hit-target-min);
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--color-text);
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.time {
+  font-family: ui-rounded, 'SF Pro Rounded', -apple-system, system-ui, sans-serif;
+  font-size: 52px;
+  font-weight: 300;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.range {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  height: var(--hit-target-min);
+  padding: 0 4px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.28);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.range-muted {
+  color: var(--color-text-secondary);
+}
+
+.range-arrow {
+  width: 16px;
+  height: 16px;
+  color: var(--color-text-secondary);
+}
+
+.end-button,
+.end-input {
+  height: 34px;
+  min-height: 34px;
+  border: 0;
+  border-radius: 7px;
+  color: var(--color-text);
+  font-weight: 600;
+  text-align: center;
+}
+
+.end-button {
+  padding: 0 14px;
+  background: var(--color-border);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+.end-input {
+  width: 7.2em;
+  background: var(--color-bg);
+  box-shadow: 0 0 0 2px var(--color-text);
+}
+
+.error-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin: -2px 0;
+  color: var(--color-error);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.error-line svg {
+  width: 15px;
+  height: 15px;
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.cta {
+  width: 100%;
+  height: 54px;
+  border: 0;
+  border-radius: 14px;
+  color: #fff;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+@media (max-height: 640px) {
+  .timer {
+    gap: var(--space-2);
+  }
+  .time {
+    font-size: 44px;
+  }
+  .intent {
+    height: 44px;
+  }
+  .cta {
+    height: 48px;
+  }
+}

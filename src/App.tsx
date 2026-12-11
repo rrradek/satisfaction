@@ -1,8 +1,10 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { store } from './store';
+import { TimerScreen } from './ui/timer/TimerScreen';
 
 export default function App() {
-  const { state } = useSyncExternalStore(store.subscribe, store.getSnapshot);
+  const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot);
+  const { phase } = snapshot.state;
 
   useEffect(() => {
     store.start();
@@ -10,8 +12,12 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (state.phase === 'idle') document.title = 'Satisfaction';
-  }, [state.phase]);
+    if (phase === 'idle') document.title = 'Satisfaction';
+  }, [phase]);
 
-  return <main className="app-column" />;
+  return (
+    <main className="app-column">
+      {phase === 'idle' ? <TimerScreen snapshot={snapshot} store={store} /> : null}
+    </main>
+  );
 }
