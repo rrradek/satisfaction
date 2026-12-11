@@ -18,12 +18,14 @@ interface DialProps {
   minutes: number;
   /** Project color (§6). */
   color: string;
+  /** Dragging and keys are off in `run` (§9). */
+  readOnly?: boolean;
   onDrag: (angle: number) => void;
   onStep: (delta: 1 | -1) => void;
 }
 
 /** Dial of the idle phase (§6, §7): ticks, wedge, arc above 60 min, hand with glow. */
-export function Dial({ minutes, color, onDrag, onStep }: DialProps) {
+export function Dial({ minutes, color, readOnly = false, onDrag, onStep }: DialProps) {
   const svgRef = useRef<SVGSVGElement>(null);
   const dragging = useRef(false);
 
@@ -70,19 +72,23 @@ export function Dial({ minutes, color, onDrag, onStep }: DialProps) {
   return (
     <svg
       ref={svgRef}
-      className="dial"
+      className={readOnly ? 'dial dial-static' : 'dial'}
       viewBox="-110 -110 220 220"
-      role="slider"
-      tabIndex={0}
-      aria-label="Długość sesji w minutach"
-      aria-valuemin={MIN_MINUTES}
-      aria-valuemax={MAX_MINUTES}
-      aria-valuenow={Math.round(minutes)}
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerEnd}
-      onPointerCancel={onPointerEnd}
-      onKeyDown={onKeyDown}
+      {...(readOnly
+        ? { role: 'img', 'aria-label': 'Pozostały czas sesji' }
+        : {
+            role: 'slider',
+            tabIndex: 0,
+            'aria-label': 'Długość sesji w minutach',
+            'aria-valuemin': MIN_MINUTES,
+            'aria-valuemax': MAX_MINUTES,
+            'aria-valuenow': Math.round(minutes),
+            onPointerDown,
+            onPointerMove,
+            onPointerUp: onPointerEnd,
+            onPointerCancel: onPointerEnd,
+            onKeyDown,
+          })}
     >
       <path d={TICKS.thin} stroke="var(--color-dial-ticks)" strokeWidth={1.5} strokeLinecap="round" fill="none" />
       <path d={TICKS.thick} stroke="var(--color-dial-ticks)" strokeWidth={2.6} strokeLinecap="round" fill="none" />
