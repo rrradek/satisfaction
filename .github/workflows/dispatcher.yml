@@ -1,12 +1,23 @@
-# Dispatcher: every 15 min (and on demand) starts agents on cards in "Todo"
-# whose dependencies are closed, within MAX_PARALLEL, and retries failed runs.
+# Dispatcher: starts agents on cards in "Todo" whose dependencies are closed,
+# within MAX_PARALLEL, and retries failed runs.
+# Runs when the chain can move on (an issue is closed, an agent run finishes),
+# on a schedule as a safety net, and on demand. GitHub's schedule is best effort
+# and can be delayed or skipped, so it must not be the only trigger.
+# Moving a card to "Todo" fires no event a repository workflow can receive:
+# such cards start on the next run from any of these triggers.
 # No AI here: plain gh scripts. Uses PROJECT_TOKEN, because label events made
 # with GITHUB_TOKEN would not trigger claude-build.yml.
 name: Dispatcher
 
 on:
+  issues:
+    types: [closed]
+  workflow_run:
+    workflows: [Claude build, Claude review, Claude fix]
+    types: [completed]
   schedule:
-    - cron: "*/15 * * * *"
+    # Off the quarter hours, when GitHub's scheduler is least loaded.
+    - cron: "7,22,37,52 * * * *"
   workflow_dispatch:
     inputs:
       dry_run:
@@ -23,7 +34,10 @@ concurrency:
 
 jobs:
   dispatch:
-    if: vars.AGENTS_ENABLED == 'true'
+    # Skipped agent runs (e.g. "Claude fix" on a bot comment) change nothing.
+    if: >-
+      vars.AGENTS_ENABLED == 'true' &&
+      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion != 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
