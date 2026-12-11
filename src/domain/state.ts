@@ -1,3 +1,5 @@
+import { reduceIdle, type IdleAction } from './idle';
+
 export interface Project {
   id: string;
   name: string;
@@ -32,7 +34,7 @@ export interface AppState {
 
 export const MAX_PROJECTS = 7;
 
-export type Action = { type: 'patch'; patch: Partial<AppState> };
+export type Action = { type: 'patch'; patch: Partial<AppState> } | IdleAction;
 
 export function createDefaultState(): AppState {
   return {
@@ -63,6 +65,6 @@ export function createDefaultState(): AppState {
 
 /** Pure reducer: `(state, action, now) → state`. */
 export function reduce(state: AppState, action: Action, now: number): AppState {
-  void now;
-  return { ...state, ...action.patch };
+  if (action.type === 'patch') return { ...state, ...action.patch };
+  return reduceIdle(state, action, now);
 }
