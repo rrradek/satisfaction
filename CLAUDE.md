@@ -122,6 +122,18 @@ You cannot ask the product owner in real time. Instead of guessing:
   put the same in `summary`. Then finish with status `question`. The workflow moves the card to
   "Needs you".
 
+## Lessons learned
+
+`docs/lessons.md` collects what we learned from bigger changes to the process, the workflows and
+the tooling: what happened, why, what we changed and the rules that follow from it.
+
+- Read it when your task touches the agent workflow, the board or the build setup.
+- When a big change to the process or tooling taught us something we would otherwise repeat, add one
+  entry at the top of that file in the same PR as the change, in the format the file describes.
+  Small fixes do not need an entry.
+- Agents working on an app issue do not edit `docs/lessons.md`; if you think a lesson is worth
+  recording, mention it in the PR body instead.
+
 ## Forbidden — never do these
 
 - Merge any PR, approve PRs, push to `main`, rebase or force-push `main`.
