@@ -37,7 +37,7 @@ export type Action = { type: 'patch'; patch: Partial<AppState> };
 export function createDefaultState(): AppState {
   return {
     projects: [
-      { id: 'focus-doubler', name: 'Focus Doubler', color: '#3a6ee8' },
+      { id: 'focus-doubler', name: 'Focus Doubler', color: '#4f46e5' },
       { id: 'youtube', name: 'Kanał YouTube', color: '#f2801f' },
     ],
     pid: 'focus-doubler',

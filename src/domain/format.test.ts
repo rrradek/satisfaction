@@ -145,7 +145,7 @@ describe('color helpers', () => {
   });
 
   it('uses white text on dark project colors', () => {
-    expect(colorOn('#3a6ee8')).toBe('#ffffff');
+    expect(colorOn('#4f46e5')).toBe('#ffffff');
   });
 
   it('rejects anything but #rrggbb', () => {
