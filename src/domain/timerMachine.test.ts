@@ -10,7 +10,7 @@ import {
   remainingMs,
   resume,
   timerMachine,
-  type RunAction,
+  type TimerAction,
   type Transition,
 } from './timerMachine';
 
@@ -26,7 +26,7 @@ function idle(patch: Partial<AppState> = {}): AppState {
   return { ...createDefaultState(), intent: 'Napisać rozdział', ...patch };
 }
 
-function step(state: AppState, action: RunAction, now: number): Transition {
+function step(state: AppState, action: TimerAction, now: number): Transition {
   return timerMachine(state, action, now, ids());
 }
 
@@ -322,5 +322,152 @@ describe('outside run', () => {
     }
     expect(remainingMs(s, T0)).toBe(0);
     expect(projectedEnd(s, T0)).toBeNull();
+  });
+});
+
+/** Session of 45 min that reached zero: `done`, entry `id-1`. */
+function doneAtZero(): AppState {
+  return step(started(45), { type: 'tick' }, T0 + 45 * MIN).state;
+}
+
+describe('§11: „+5 min skupienia”', () => {
+  it('deletes the entry and returns to run with the same runStart and pausedTotal', () => {
+    const d = doneAtZero();
+    expect(d.phase).toBe('done');
+    const now = T0 + 52 * MIN;
+    const { state, effects } = step(d, { type: 'plusFiveFocus' }, now);
+    expect(effects).toEqual({ deleteEntryId: 'id-1' });
+    expect(state.phase).toBe('run');
+    expect(state.runStart).toBe(T0);
+    expect(state.pausedTotal).toBe(0);
+    expect(state.runEnd).toBe(now + 5 * MIN);
+    expect(state.planned).toBe(57 * 60);
+    expect(state.doneEntryId).toBeNull();
+    expect(state.doneAt).toBeNull();
+  });
+
+  it('without an entry does not touch the history', () => {
+    const d = { ...doneAtZero(), doneEntryId: null };
+    const { state, effects } = step(d, { type: 'plusFiveFocus' }, T0 + 46 * MIN);
+    expect(effects).toEqual({});
+    expect(state.phase).toBe('run');
+  });
+
+  it('the single entry at the final end covers everything', () => {
+    const now = T0 + 50 * MIN;
+    const run = step(doneAtZero(), { type: 'plusFiveFocus' }, now).state;
+    const { state, effects } = step(run, { type: 'tick' }, now + 5 * MIN);
+    expect(state.phase).toBe('done');
+    expect(effects.addEntry?.start).toBe(T0);
+    expect(effects.addEntry?.end).toBe(now + 5 * MIN);
+  });
+
+  it('is a no-op outside done', () => {
+    const s = started();
+    expect(step(s, { type: 'plusFiveFocus' }, T0 + MIN)).toEqual({ state: s, effects: {} });
+  });
+});
+
+describe('§11: time over plan in done', () => {
+  it('does not reach the history when going to break or skipping', () => {
+    const d = doneAtZero();
+    const later = T0 + 70 * MIN;
+    expect(step(d, { type: 'tick' }, later)).toEqual({ state: d, effects: {} });
+    expect(step(d, { type: 'startBreak' }, later).effects).toEqual({});
+    expect(step(d, { type: 'skipBreak' }, later).effects).toEqual({});
+  });
+});
+
+describe('„Pomiń przerwę”', () => {
+  it('goes to idle, keeps the intent, writes nothing', () => {
+    const { state, effects } = step(doneAtZero(), { type: 'skipBreak' }, T0 + 50 * MIN);
+    expect(state.phase).toBe('idle');
+    expect(state.intent).toBe('Napisać rozdział');
+    expect(state.runStart).toBeNull();
+    expect(state.doneEntryId).toBeNull();
+    expect(effects).toEqual({});
+  });
+
+  it('is a no-op in idle', () => {
+    const s = idle();
+    expect(step(s, { type: 'skipBreak' }, T0)).toEqual({ state: s, effects: {} });
+  });
+});
+
+describe('§12: break', () => {
+  const B0 = T0 + 50 * MIN;
+
+  function inBreak(): AppState {
+    return step(doneAtZero(), { type: 'startBreak' }, B0).state;
+  }
+
+  it('starts from done', () => {
+    const s = inBreak();
+    expect(s.phase).toBe('break');
+    expect(s.brkStart).toBe(B0);
+    expect(s.brkLen).toBe(300);
+    expect(s.brkRang).toBe(false);
+    expect(s.runStart).toBeNull();
+    expect(s.doneEntryId).toBeNull();
+  });
+
+  it('starts from idle (cup button)', () => {
+    const { state, effects } = step(idle(), { type: 'startBreak' }, B0);
+    expect(state.phase).toBe('break');
+    expect(state.brkStart).toBe(B0);
+    expect(effects).toEqual({});
+  });
+
+  it('cannot start during run', () => {
+    const s = started();
+    expect(step(s, { type: 'startBreak' }, T0 + MIN).state).toBe(s);
+  });
+
+  it('„+5 min przerwy” within plan adds 5 min and re-arms the bell', () => {
+    const s = { ...inBreak(), brkRang: true };
+    const next = step(s, { type: 'plusFiveBreak' }, B0 + 2 * MIN).state;
+    expect(next.brkLen).toBe(600);
+    expect(next.brkRang).toBe(false);
+  });
+
+  it('„+5 min przerwy” over plan counts from elapsed time rounded up', () => {
+    const s = { ...inBreak(), brkRang: true };
+    const next = step(s, { type: 'plusFiveBreak' }, B0 + 5 * MIN + 1000).state;
+    expect(next.brkLen).toBe(11 * 60);
+    expect(next.brkRang).toBe(false);
+  });
+
+  it('„Zacznij nową sesję” writes a break entry and keeps the intent', () => {
+    const { state, effects } = step(inBreak(), { type: 'endBreak' }, B0 + 7 * MIN);
+    expect(state.phase).toBe('idle');
+    expect(state.intent).toBe('Napisać rozdział');
+    expect(state.brkStart).toBeNull();
+    expect(effects.addEntry).toMatchObject({
+      kind: 'break',
+      start: B0,
+      end: B0 + 7 * MIN,
+      pausedMs: 0,
+      projectId: null,
+      projectName: '',
+      projectColor: '',
+      source: 'timer',
+    });
+  });
+
+  it('a break over 60 min is saved as 60 min', () => {
+    const { effects } = step(inBreak(), { type: 'endBreak' }, B0 + 3 * 60 * MIN);
+    expect(effects.addEntry?.end).toBe(B0 + 60 * MIN);
+  });
+
+  it('run actions and tick are no-ops in break', () => {
+    const s = inBreak();
+    expect(step(s, { type: 'tick' }, B0 + MIN)).toEqual({ state: s, effects: {} });
+    expect(step(s, { type: 'plusFive' }, B0 + MIN)).toEqual({ state: s, effects: {} });
+  });
+
+  it('endBreak and plusFiveBreak are no-ops outside break', () => {
+    const s = idle();
+    expect(step(s, { type: 'endBreak' }, T0)).toEqual({ state: s, effects: {} });
+    expect(step(s, { type: 'plusFiveBreak' }, T0)).toEqual({ state: s, effects: {} });
   });
 });
