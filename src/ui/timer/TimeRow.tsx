@@ -1,15 +1,25 @@
 interface TimeRowProps {
   /** Big time label, e.g. „45:00”. */
   time: string;
+  /** Hide „−5” but keep its space, so the time stays centered (run phase, §9). */
+  hideSub?: boolean;
   onSubFive: () => void;
   onAddFive: () => void;
 }
 
 /** Row 5b (§5): „−5”, the big time, „+5”. */
-export function TimeRow({ time, onSubFive, onAddFive }: TimeRowProps) {
+export function TimeRow({ time, hideSub = false, onSubFive, onAddFive }: TimeRowProps) {
   return (
     <div className="time-row">
-      <button type="button" className="step-button" aria-label="Odejmij 5 minut" onClick={onSubFive}>
+      <button
+        type="button"
+        className="step-button"
+        aria-label="Odejmij 5 minut"
+        style={hideSub ? { visibility: 'hidden' } : undefined}
+        tabIndex={hideSub ? -1 : undefined}
+        aria-hidden={hideSub ? true : undefined}
+        onClick={onSubFive}
+      >
         −5
       </button>
       <div className="time" aria-live="off">

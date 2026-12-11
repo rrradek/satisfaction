@@ -9,11 +9,29 @@ interface RangeFieldProps {
   onCommit: (text: string) => void;
 }
 
-function ArrowRight() {
+export function ArrowRight() {
   return (
     <svg className="range-arrow" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
       <path d="M4 12h15M14 6.5l5.5 5.5-5.5 5.5" />
     </svg>
+  );
+}
+
+interface RunRangeProps {
+  start: number;
+  end: number;
+  paused: boolean;
+}
+
+/** Range field 5c in `run` (§9): „start → koniec”, or „Pauza · start → przewidywany koniec”. */
+export function RunRange({ start, end, paused }: RunRangeProps) {
+  return (
+    <div className="range">
+      {paused ? <span className="range-muted">Pauza ·</span> : null}
+      <span className="range-muted">{formatTimeOfDay(start)}</span>
+      <ArrowRight />
+      <span>{formatTimeOfDay(end)}</span>
+    </div>
   );
 }
 

@@ -187,3 +187,23 @@
     height: 48px;
   }
 }
+
+.dial-static {
+  cursor: default;
+}
+
+.secondary {
+  width: 100%;
+  height: var(--hit-target-min);
+  border: 0;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--color-text);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.secondary-danger {
+  background: none;
+  color: #ff9a9e;
+}
