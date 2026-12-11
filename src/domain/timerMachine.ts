@@ -9,6 +9,10 @@ export const PLUS_FIVE_SEC = 5 * 60;
 export const ABORT_CONFIRM_MS = 3000;
 /** Below this many seconds an end lock is dropped and the manual duration returns (spec §7). */
 const MIN_LOCK_MS = 60 * 1000;
+/** A break always lasts 5 minutes and „+5 min przerwy” adds 5 more (spec §12). */
+export const BREAK_SEC = 5 * 60;
+/** A saved break entry is capped at this length (spec §14.2). */
+export const MAX_BREAK_MS = 60 * 60 * 1000;
 
 export type RunAction =
   /** „Rozpocznij sesję” in `idle`. */
@@ -25,6 +29,20 @@ export type RunAction =
   | { type: 'abort' }
   /** Clock tick or app reopened: catches up with time that has passed. */
   | { type: 'tick' };
+
+export type DoneBreakAction =
+  /** „+5 min skupienia” in `done`: the session continues for 5 more minutes. */
+  | { type: 'plusFiveFocus' }
+  /** „Przerwa 5 min” in `done`, or the cup button in `idle`. */
+  | { type: 'startBreak' }
+  /** „Pomiń przerwę” in `done`. */
+  | { type: 'skipBreak' }
+  /** „+5 min przerwy” in `break`. */
+  | { type: 'plusFiveBreak' }
+  /** „Zacznij nową sesję” in `break`: saves the break and returns to `idle`. */
+  | { type: 'endBreak' };
+
+export type TimerAction = RunAction | DoneBreakAction;
 
 /** Side effects for the caller to execute (history writes). */
 export interface Effects {
@@ -72,11 +90,25 @@ export function isAbortArmed(armedAt: number | null, now: number): boolean {
 /** Run phase state machine (spec §9, §14.2). Actions outside their phase are no-ops. */
 export function timerMachine(
   state: AppState,
-  action: RunAction,
+  action: TimerAction,
   now: number,
   newId: IdGenerator,
 ): Transition {
   if (action.type === 'start') return start(state, now);
+  switch (action.type) {
+    case 'plusFiveFocus':
+      return plusFiveFocus(state, now);
+    case 'startBreak':
+      return startBreak(state, now);
+    case 'skipBreak':
+      return skipBreak(state);
+    case 'plusFiveBreak':
+      return plusFiveBreak(state, now);
+    case 'endBreak':
+      return endBreak(state, now, newId);
+    default:
+      break;
+  }
   if (state.phase !== 'run' || state.runStart === null || state.runEnd === null) {
     return unchanged(state);
   }
@@ -124,6 +156,86 @@ export function timerMachine(
 /** Catches up after reopening the app or a missed tick (spec §14.2). */
 export function resume(state: AppState, now: number, newId: IdGenerator): Transition {
   return timerMachine(state, { type: 'tick' }, now, newId);
+}
+
+/** „+5 min skupienia”: deletes the session entry and goes back to `run` (spec §11, §14.2). */
+function plusFiveFocus(state: AppState, now: number): Transition {
+  if (state.phase !== 'done' || state.runStart === null) return unchanged(state);
+  const runEnd = now + PLUS_FIVE_SEC * 1000;
+  const planned = Math.round((runEnd - state.runStart - state.pausedTotal) / 1000);
+  return {
+    state: {
+      ...state,
+      phase: 'run',
+      runEnd,
+      planned,
+      paused: null,
+      doneAt: null,
+      doneEntryId: null,
+    },
+    effects: state.doneEntryId === null ? NO_EFFECTS : { deleteEntryId: state.doneEntryId },
+  };
+}
+
+/** „Pomiń przerwę”: `done` → `idle`, nothing is written. */
+function skipBreak(state: AppState): Transition {
+  if (state.phase !== 'done') return unchanged(state);
+  return { state: { ...clearRun(state), doneEntryId: null }, effects: NO_EFFECTS };
+}
+
+/** Enters `break` from `done` (dropping the session) or from `idle` (spec §12). */
+function startBreak(state: AppState, now: number): Transition {
+  if (state.phase !== 'done' && state.phase !== 'idle') return unchanged(state);
+  return {
+    state: {
+      ...clearRun(state),
+      doneEntryId: null,
+      phase: 'break',
+      brkStart: now,
+      brkLen: BREAK_SEC,
+      brkRang: false,
+    },
+    effects: NO_EFFECTS,
+  };
+}
+
+/** „+5 min przerwy”: past the plan, counts from the elapsed time rounded up to a full minute. */
+function plusFiveBreak(state: AppState, now: number): Transition {
+  if (state.phase !== 'break' || state.brkStart === null) return unchanged(state);
+  const elapsedMs = Math.max(0, now - state.brkStart);
+  const base =
+    elapsedMs > state.brkLen * 1000 ? Math.ceil(elapsedMs / MIN_LOCK_MS) * 60 : state.brkLen;
+  return {
+    state: { ...state, brkLen: base + BREAK_SEC, brkRang: false },
+    effects: NO_EFFECTS,
+  };
+}
+
+/** „Zacznij nową sesję”: saves the break (at most 60 min) and returns to `idle`. */
+function endBreak(state: AppState, now: number, newId: IdGenerator): Transition {
+  if (state.phase !== 'break' || state.brkStart === null) return unchanged(state);
+  const end = Math.min(now, state.brkStart + MAX_BREAK_MS);
+  const entry: Entry | null =
+    end <= state.brkStart
+      ? null
+      : {
+          id: newId(),
+          kind: 'break',
+          start: state.brkStart,
+          end,
+          pausedMs: 0,
+          projectId: null,
+          projectName: '',
+          projectColor: '',
+          intent: '',
+          source: 'timer',
+          createdAt: now,
+          updatedAt: now,
+        };
+  return {
+    state: { ...state, phase: 'idle', brkStart: null, brkLen: 0, brkRang: false },
+    effects: entry === null ? NO_EFFECTS : { addEntry: entry },
+  };
 }
 
 function start(state: AppState, now: number): Transition {
