@@ -122,6 +122,9 @@ describe('§14.2: session reaches zero', () => {
     s = step(s, { type: 'resume' }, T0 + 17 * MIN).state;
     expect(step(s, { type: 'tick' }, T0 + 52 * MIN - 1).state.phase).toBe('run');
 
+    const focusDoubler = createDefaultState().projects.find((p) => p.id === 'focus-doubler');
+    expect(focusDoubler).toBeDefined();
+
     const { state, effects } = step(s, { type: 'tick' }, T0 + 52 * MIN);
     expect(state.phase).toBe('done');
     expect(state.doneAt).toBe(T0 + 52 * MIN);
@@ -133,7 +136,7 @@ describe('§14.2: session reaches zero', () => {
       pausedMs: 7 * MIN,
       projectId: 'focus-doubler',
       projectName: 'Focus Doubler',
-      projectColor: '#3a6ee8',
+      projectColor: focusDoubler?.color,
       intent: 'Napisać rozdział',
       source: 'timer',
       createdAt: T0 + 52 * MIN,
