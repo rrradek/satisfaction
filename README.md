@@ -15,7 +15,7 @@ Work is driven from the [Satisfaction project board](https://github.com/users/rr
 | **Needs you** | Ready to merge, or the agents stopped and need a human decision. |
 | **Done** | Issue closed (the PR was merged). |
 
-Flow: the **dispatcher** (`dispatcher.yml`, every 15 minutes) labels a Todo issue `agent:build` → the **builder** (`claude-build.yml`) implements it on `agent/issue-<N>-…`, opens the PR and links it at the top of the issue → **CI** (`ci.yml`) runs typecheck, lint, tests, build and the forbidden-path guard → the **reviewer** (`claude-review.yml`, Opus) comments and gives a verdict → on blockers it asks the **fixer** (`claude.yml`) with an `@claude` comment, up to `MAX_ROUNDS` times → the product owner merges.
+Flow: the **dispatcher** (`dispatcher.yml`, when an issue is closed or an agent run finishes, on a schedule, or by hand) labels a Todo issue `agent:build` → the **builder** (`claude-build.yml`) implements it on `agent/issue-<N>-…`, opens the PR and links it at the top of the issue → **CI** (`ci.yml`) runs typecheck, lint, tests, build and the forbidden-path guard → the **reviewer** (`claude-review.yml`, Opus) comments and gives a verdict → on blockers it asks the **fixer** (`claude.yml`) with an `@claude` comment, up to `MAX_ROUNDS` times → the product owner merges.
 
 Agents never merge, never push to `main`, and never change the spec, `tasks/`, workflows, `scripts/` or `CLAUDE.md`. Rules for the agents are in [CLAUDE.md](CLAUDE.md).
 
@@ -46,14 +46,14 @@ Settings → Secrets and variables → Actions → Variables.
 
 1. Check that `AGENTS_ENABLED` is `true`.
 2. Move 2–3 cards from **Backlog** to **Todo**. Pick issues whose `Depends on` issues are closed; others wait in Todo until they are.
-3. Wait up to 15 minutes, or start it now: Actions → **Dispatcher** → Run workflow.
+3. Start it now: Actions → **Dispatcher** → Run workflow. Moving a card fires no event the workflows can receive, so otherwise the cards wait for the next dispatcher run (an issue closed, an agent run finished, or the schedule). After the first batch the chain moves on by itself: each merge closes an issue and runs the dispatcher.
 4. Review each PR that lands in **Needs you** and merge it. The card moves to **Done** and the next issues in the chain become available.
 
 To restart an issue that is in **Needs you** (failed, a question, round limit): answer or fix what is needed, then move its card out of Todo and back to **Todo**. To ask the fixer for a change yourself, write a PR comment that starts with `@claude` (it does not count as a review round).
 
 ### Known limitations
 
-- The dispatcher runs on a cron schedule, which GitHub may delay by 5–15 minutes.
+- GitHub's schedule is best effort: runs can be late by many minutes or skipped altogether, so the dispatcher does not rely on it. Without an issue closed or an agent run finished, new Todo cards and retries after the 30-minute cooldown wait for the schedule or a manual run.
 - GitHub disables scheduled workflows in a public repository after 60 days without activity; re-enable **Dispatcher** in the Actions tab.
 - `PROJECT_TOKEN` is a classic personal access token (`repo`, `project`, `read:org`, `read:discussion`) that expires after 90 days. Renew it and update the secret, or the board and the agent chain stop working.
 - PRs, `@claude` fix requests and fix pushes appear under the product owner's account, because they use `PROJECT_TOKEN`: events made with `GITHUB_TOKEN` do not start other workflows, and the Claude app token is revoked when the agent step ends.
