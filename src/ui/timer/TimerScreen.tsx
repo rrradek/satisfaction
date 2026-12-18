@@ -29,6 +29,8 @@ const FLASH_TOTAL_MS = 3 * 1600;
 interface TimerScreenProps {
   snapshot: Snapshot;
   store: Pick<Store, 'dispatch'>;
+  /** Called from the start and break clicks, so audio may play later (§17.2). */
+  onUserGesture?: () => void;
 }
 
 interface ErrorLine {
@@ -36,7 +38,7 @@ interface ErrorLine {
 }
 
 /** Timer screen for all four phases (§5, §7, §9, §11, §12). */
-export function TimerScreen({ snapshot, store }: TimerScreenProps) {
+export function TimerScreen({ snapshot, store, onUserGesture }: TimerScreenProps) {
   const { state, now, notice } = snapshot;
   const { phase } = state;
   const running = phase === 'run';
@@ -122,6 +124,7 @@ export function TimerScreen({ snapshot, store }: TimerScreenProps) {
 
   const onMain = (): void => {
     setAbortArmedAt(null);
+    onUserGesture?.();
     if (done) store.dispatch({ type: 'startBreak' });
     else if (phase === 'break') store.dispatch({ type: 'endBreak' });
     else if (!running) store.dispatch({ type: 'start' });
@@ -159,7 +162,11 @@ export function TimerScreen({ snapshot, store }: TimerScreenProps) {
   return (
     <div className={`timer timer-${phase}`} style={doneVars}>
       {flashing ? <div className="flash" aria-hidden="true" /> : null}
-      <Header showBreakButton={phase === 'idle'} onBreakNow={() => store.dispatch({ type: 'startBreak' })} />
+      <Header showBreakButton={phase === 'idle'} onBreakNow={() => {
+          onUserGesture?.();
+          store.dispatch({ type: 'startBreak' });
+        }}
+      />
       <h1 className="timer-title">{title}</h1>
       {phase === 'idle' ? (
         <input

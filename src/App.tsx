@@ -1,4 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
+import { audio } from './audio/scheduler';
+import { audioPlan } from './domain/audioPlan';
 import { formatCountdown } from './domain/format';
 import { breakView, doneView } from './domain/phaseText';
 import { remainingMs } from './domain/timerMachine';
@@ -15,6 +17,16 @@ export default function App() {
   useEffect(() => {
     store.start();
     return () => store.stop();
+  }, []);
+
+  // Keep the sounds scheduled in the AudioContext in step with the state (§17.2).
+  useEffect(() => {
+    const syncAudio = (): void => {
+      const { state: current, now: at } = store.getSnapshot();
+      audio.sync(audioPlan(current, at));
+    };
+    syncAudio();
+    return store.subscribe(syncAudio);
   }, []);
 
   // Window title (§3, §9, §11, §12).
@@ -39,7 +51,7 @@ export default function App() {
 
   return (
     <main className="app-column">
-      <TimerScreen snapshot={snapshot} store={store} />
+      <TimerScreen snapshot={snapshot} store={store} onUserGesture={audio.unlock} />
     </main>
   );
 }
