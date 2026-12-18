@@ -11,9 +11,11 @@ import { isAbortArmed, projectedEnd, remainingMs } from '../../domain/timerMachi
 import { NOTICE_VISIBLE_MS, type Snapshot, type Store } from '../../store';
 import { Actions } from './Actions';
 import { Dial } from './Dial';
+import { Dots } from './Dots';
 import { Header } from './Header';
 import { RangeField, RunRange, StatusRange } from './RangeField';
 import { TimeRow } from './TimeRow';
+import { useTodayEntries } from './useTodayEntries';
 import { asSpaceTarget, isSpaceBlocked } from './spaceKey';
 
 const ERROR_VISIBLE_MS = NOTICE_VISIBLE_MS;
@@ -28,7 +30,7 @@ const FLASH_TOTAL_MS = 3 * 1600;
 
 interface TimerScreenProps {
   snapshot: Snapshot;
-  store: Pick<Store, 'dispatch'>;
+  store: Pick<Store, 'dispatch' | 'subscribeHistory'>;
 }
 
 interface ErrorLine {
@@ -44,6 +46,7 @@ export function TimerScreen({ snapshot, store }: TimerScreenProps) {
   const [error, setError] = useState<ErrorLine | null>(null);
   const [abortArmedAt, setAbortArmedAt] = useState<number | null>(null);
   const mainRef = useRef<HTMLButtonElement>(null);
+  const todayEntries = useTodayEntries(store, now);
 
   const lockExpired = state.endLock !== null && state.endLock - now < 60 * MS_PER_SECOND;
   useEffect(() => {
@@ -159,7 +162,11 @@ export function TimerScreen({ snapshot, store }: TimerScreenProps) {
   return (
     <div className={`timer timer-${phase}`} style={doneVars}>
       {flashing ? <div className="flash" aria-hidden="true" /> : null}
-      <Header showBreakButton={phase === 'idle'} onBreakNow={() => store.dispatch({ type: 'startBreak' })} />
+      <Header
+        showBreakButton={phase === 'idle'}
+        onBreakNow={() => store.dispatch({ type: 'startBreak' })}
+        dots={<Dots entries={todayEntries} projects={state.projects} now={now} done={done} onColor={onColor} />}
+      />
       <h1 className="timer-title">{title}</h1>
       {phase === 'idle' ? (
         <input
