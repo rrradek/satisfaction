@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { reminderTooltip } from '../../domain/reminders';
 import { ReminderPopover } from './ReminderPopover';
 
@@ -11,6 +11,8 @@ interface HeaderProps {
   /** Whether the cup button is shown (only in `idle`, §5). */
   showBreakButton: boolean;
   onBreakNow: () => void;
+  /** Session dots in the middle column (§5, §13). */
+  dots: ReactNode;
 }
 
 const SVG_PROPS = {
@@ -23,7 +25,7 @@ const SVG_PROPS = {
   strokeLinejoin: 'round',
 } as const;
 
-/** Header (§5): the bell on the left (§10), the cup button „Zrób przerwę teraz” on the right. */
+/** Header (§5): the bell on the left (§10), session dots in the middle, the cup button „Zrób przerwę teraz” on the right. */
 export function Header({
   showBell,
   remEvery,
@@ -31,54 +33,59 @@ export function Header({
   onReminderPreview,
   showBreakButton,
   onBreakNow,
+  dots,
 }: HeaderProps) {
   const [open, setOpen] = useState(false);
   // The popover is not available in `done`: close it when the bell goes away.
   if (!showBell && open) setOpen(false);
-  if (!showBell && !showBreakButton) return null;
   const tooltip = reminderTooltip(remEvery);
   return (
     <header className="timer-header">
-      {showBell ? (
-        <div className="reminder-wrap">
+      <div className="reminder-wrap">
+        {showBell ? (
+          <>
+            <button
+              type="button"
+              className={`icon-button${remEvery === 0 ? ' icon-button-dim' : ''}`}
+              aria-label={tooltip}
+              title={tooltip}
+              aria-expanded={open}
+              onClick={() => setOpen((value) => !value)}
+            >
+              <svg {...SVG_PROPS}>
+                <path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15L6 16.5z" />
+                <path d="M10 20.5a2 2 0 0 0 4 0" />
+              </svg>
+            </button>
+            {open ? (
+              <ReminderPopover
+                remEvery={remEvery}
+                onChange={onReminderChange}
+                onPreview={onReminderPreview}
+                onClose={() => setOpen(false)}
+              />
+            ) : null}
+          </>
+        ) : null}
+      </div>
+      {dots}
+      <span className="timer-header-right">
+        {showBreakButton ? (
           <button
             type="button"
-            className={`icon-button${remEvery === 0 ? ' icon-button-dim' : ''}`}
-            aria-label={tooltip}
-            title={tooltip}
-            aria-expanded={open}
-            onClick={() => setOpen((value) => !value)}
+            className="icon-button"
+            aria-label="Zrób przerwę teraz"
+            title="Zrób przerwę teraz"
+            onClick={onBreakNow}
           >
             <svg {...SVG_PROPS}>
-              <path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15L6 16.5z" />
-              <path d="M10 20.5a2 2 0 0 0 4 0" />
+              <path d="M5 9h11v5a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4V9z" />
+              <path d="M16 10.5h1.5a2.5 2.5 0 0 1 0 5H16" />
+              <path d="M8 3.5v2M12 3.5v2" />
             </svg>
           </button>
-          {open ? (
-            <ReminderPopover
-              remEvery={remEvery}
-              onChange={onReminderChange}
-              onPreview={onReminderPreview}
-              onClose={() => setOpen(false)}
-            />
-          ) : null}
-        </div>
-      ) : null}
-      {showBreakButton ? (
-        <button
-          type="button"
-          className="icon-button header-right"
-          aria-label="Zrób przerwę teraz"
-          title="Zrób przerwę teraz"
-          onClick={onBreakNow}
-        >
-          <svg {...SVG_PROPS}>
-            <path d="M5 9h11v5a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4V9z" />
-            <path d="M16 10.5h1.5a2.5 2.5 0 0 1 0 5H16" />
-            <path d="M8 3.5v2M12 3.5v2" />
-          </svg>
-        </button>
-      ) : null}
+        ) : null}
+      </span>
     </header>
   );
 }

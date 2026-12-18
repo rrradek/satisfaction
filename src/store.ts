@@ -2,7 +2,7 @@ import { AUTO_SAVE_TEXT, SAVE_ERROR_TEXT, createEffectRunner, type EffectRunner 
 import { reduce, type Action, type AppState } from './domain/state';
 import { timerMachine, type IdGenerator, type TimerAction } from './domain/timerMachine';
 import { loadState, saveState } from './storage/appState';
-import { openEntriesDb } from './storage/entriesDb';
+import { openEntriesDb, type EntriesDb } from './storage/entriesDb';
 
 /** Message for the error line, shown for `NOTICE_VISIBLE_MS` after `at`. */
 export interface Notice {
@@ -22,6 +22,8 @@ export type StoreAction = Action | TimerAction;
 export interface Store {
   subscribe(listener: () => void): () => void;
   getSnapshot(): Snapshot;
+  /** Called after every history write finished (successfully or not). */
+  subscribeHistory(listener: () => void): () => void;
   dispatch(action: StoreAction): void;
   start(): void;
   stop(): void;
@@ -30,6 +32,8 @@ export interface Store {
 export interface StoreDeps {
   runEffects: EffectRunner;
   newId: IdGenerator;
+  /** Opens the history database; used to snapshot a project before it is deleted (§14.3). */
+  getDb?: () => Promise<EntriesDb>;
 }
 
 export const TICK_MS = 250;
@@ -62,6 +66,7 @@ export function createStore(
 ): Store {
   let snapshot: Snapshot = { state: initial, now: clock(), notice: null };
   const listeners = new Set<() => void>();
+  const historyListeners = new Set<() => void>();
   let timer: ReturnType<typeof setInterval> | undefined;
   let pendingWrites = 0;
 
@@ -96,12 +101,32 @@ export function createStore(
     } finally {
       pendingWrites -= 1;
       if (pendingWrites === 0) persist(snapshot.state);
+      historyListeners.forEach((l) => l());
     }
   };
 
   const dispatch = (action: StoreAction): void => {
     const now = clock();
     const previous = snapshot.state;
+    if (action.type === 'deleteProject' && deps?.getDb) {
+      const doomed = previous.projects.find((p) => p.id === action.id);
+      if (doomed !== undefined && reduce(previous, action, now) !== previous) {
+        // Entries get the last name and color first; the project disappears only after that.
+        pendingWrites += 1;
+        void deps
+          .getDb()
+          .then((db) => db.snapshotProject(doomed.id, doomed.name, doomed.color))
+          .catch(() => notify(SAVE_ERROR_TEXT, now))
+          .finally(() => {
+            pendingWrites -= 1;
+            snapshot = { ...snapshot, state: reduce(snapshot.state, action, now) };
+            if (pendingWrites === 0) persist(snapshot.state);
+            emit();
+            historyListeners.forEach((l) => l());
+          });
+        return;
+      }
+    }
     if (!isRunAction(action)) {
       const state = reduce(previous, action, now);
       snapshot = { ...snapshot, state, now };
@@ -137,6 +162,12 @@ export function createStore(
       };
     },
     getSnapshot: () => snapshot,
+    subscribeHistory(listener) {
+      historyListeners.add(listener);
+      return () => {
+        historyListeners.delete(listener);
+      };
+    },
     dispatch,
     start() {
       if (timer !== undefined) return;
@@ -156,7 +187,7 @@ export function createStore(
 
 /** App-wide store backed by localStorage and IndexedDB. `Date.now()` is fine here, outside the domain. */
 let dbPromise: ReturnType<typeof openEntriesDb> | undefined;
-function getDb(): ReturnType<typeof openEntriesDb> {
+export function getDb(): ReturnType<typeof openEntriesDb> {
   dbPromise ??= openEntriesDb().catch((error: unknown) => {
     dbPromise = undefined;
     throw error;
@@ -170,5 +201,5 @@ export const store: Store = createStore(
   (s) => {
     saveState(s);
   },
-  { runEffects: createEffectRunner(getDb), newId: () => crypto.randomUUID() },
+  { runEffects: createEffectRunner(getDb), newId: () => crypto.randomUUID(), getDb },
 );

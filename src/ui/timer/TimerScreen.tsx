@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { colorOn, formatClock, formatCountdown } from '../../domain/format';
 import {
   END_TIME_ERROR_TOO_LONG,
@@ -11,9 +11,13 @@ import { isAbortArmed, projectedEnd, remainingMs } from '../../domain/timerMachi
 import { NOTICE_VISIBLE_MS, type Snapshot, type Store } from '../../store';
 import { Actions } from './Actions';
 import { Dial } from './Dial';
+import { Dots } from './Dots';
 import { Header } from './Header';
+import { ProjectMenu } from './ProjectMenu';
+import { ProjectPill } from './ProjectPill';
 import { RangeField, RunRange, StatusRange } from './RangeField';
 import { TimeRow } from './TimeRow';
+import { useTodayEntries } from './useTodayEntries';
 import { asSpaceTarget, isSpaceBlocked } from './spaceKey';
 
 const ERROR_VISIBLE_MS = NOTICE_VISIBLE_MS;
@@ -28,7 +32,7 @@ const FLASH_TOTAL_MS = 3 * 1600;
 
 interface TimerScreenProps {
   snapshot: Snapshot;
-  store: Pick<Store, 'dispatch'>;
+  store: Pick<Store, 'dispatch' | 'subscribeHistory'>;
   /** Called from the start and break clicks, so audio may play later (§17.2). */
   onUserGesture?: () => void;
   /** „Odsłuchaj dźwięk misy” in the bell popover (§10). */
@@ -48,6 +52,9 @@ export function TimerScreen({ snapshot, store, onUserGesture, onPreviewBowl }: T
   const [error, setError] = useState<ErrorLine | null>(null);
   const [abortArmedAt, setAbortArmedAt] = useState<number | null>(null);
   const mainRef = useRef<HTMLButtonElement>(null);
+  const todayEntries = useTodayEntries(store, now);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
 
   const lockExpired = state.endLock !== null && state.endLock - now < 60 * MS_PER_SECOND;
   useEffect(() => {
@@ -174,8 +181,28 @@ export function TimerScreen({ snapshot, store, onUserGesture, onPreviewBowl }: T
           onUserGesture?.();
           store.dispatch({ type: 'startBreak' });
         }}
+        dots={<Dots entries={todayEntries} projects={state.projects} now={now} done={done} onColor={onColor} />}
       />
       <h1 className="timer-title">{title}</h1>
+      {phase !== 'break' ? (
+        <div className="project-wrap">
+          <ProjectPill
+            project={project}
+            active={phase === 'idle'}
+            open={menuOpen}
+            onToggle={() => setMenuOpen((open) => !open)}
+          />
+          {menuOpen && phase === 'idle' ? (
+            <ProjectMenu
+              projects={state.projects}
+              selectedId={project.id}
+              store={store}
+              newId={() => crypto.randomUUID()}
+              onClose={closeMenu}
+            />
+          ) : null}
+        </div>
+      ) : null}
       {phase === 'idle' ? (
         <input
           className="intent"
