@@ -1,16 +1,18 @@
-import { useEffect, useRef, useState } from 'react';
-import { formatClock, formatCountdown } from '../../domain/format';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { colorOn, formatClock, formatCountdown } from '../../domain/format';
 import {
   END_TIME_ERROR_TOO_LONG,
   END_TIME_ERROR_TOO_SHORT,
   currentSeconds,
   parseEndTime,
 } from '../../domain/idle';
+import { BREAK_TITLE, DONE_TITLE, breakView, doneView } from '../../domain/phaseText';
 import { isAbortArmed, projectedEnd, remainingMs } from '../../domain/timerMachine';
 import { NOTICE_VISIBLE_MS, type Snapshot, type Store } from '../../store';
 import { Actions } from './Actions';
 import { Dial } from './Dial';
-import { RangeField, RunRange } from './RangeField';
+import { Header } from './Header';
+import { RangeField, RunRange, StatusRange } from './RangeField';
 import { TimeRow } from './TimeRow';
 import { asSpaceTarget, isSpaceBlocked } from './spaceKey';
 
@@ -18,6 +20,11 @@ const ERROR_VISIBLE_MS = NOTICE_VISIBLE_MS;
 const INTENT_MAX_LENGTH = 80;
 const MS_PER_SECOND = 1000;
 const RUN_TITLE_FALLBACK = 'Skupienie';
+/** Break dial colors (§6): within the plan and over it. */
+const BREAK_DIAL_COLOR = '#ececee';
+const BREAK_OVER_DIAL_COLOR = '#b4b4b9';
+/** The end-of-session flash: 1.6 s, 3 times (§11). */
+const FLASH_TOTAL_MS = 3 * 1600;
 
 interface TimerScreenProps {
   snapshot: Snapshot;
@@ -28,10 +35,12 @@ interface ErrorLine {
   text: string;
 }
 
-/** Timer screen for the `idle` and `run` phases (§5, §7, §9). */
+/** Timer screen for all four phases (§5, §7, §9, §11, §12). */
 export function TimerScreen({ snapshot, store }: TimerScreenProps) {
   const { state, now, notice } = snapshot;
-  const running = state.phase === 'run';
+  const { phase } = state;
+  const running = phase === 'run';
+  const done = phase === 'done';
   const [error, setError] = useState<ErrorLine | null>(null);
   const [abortArmedAt, setAbortArmedAt] = useState<number | null>(null);
   const mainRef = useRef<HTMLButtonElement>(null);
@@ -65,7 +74,30 @@ export function TimerScreen({ snapshot, store }: TimerScreenProps) {
 
   let time: string;
   let dialMinutes: number;
-  if (running) {
+  let dialColor = project.color;
+  let arcMinutes: number | undefined;
+  let showHand = true;
+  let dialLabel: string | undefined;
+  let statusText: string | null = null;
+  const onColor = colorOn(project.color);
+  if (done) {
+    const view = doneView(state, now);
+    time = view.time;
+    dialMinutes = 60;
+    arcMinutes = 60 + view.overMinutes;
+    showHand = false;
+    dialColor = onColor;
+    dialLabel = 'Sesja zakończona';
+    statusText = view.range;
+  } else if (phase === 'break') {
+    const view = breakView(state, now);
+    time = view.time;
+    const over = view.overMinutes > 0;
+    dialMinutes = over ? view.overMinutes : view.remainingMinutes;
+    dialColor = over ? BREAK_OVER_DIAL_COLOR : BREAK_DIAL_COLOR;
+    dialLabel = 'Czas przerwy';
+    statusText = view.range;
+  } else if (running) {
     const left = remainingMs(state, now);
     time = formatCountdown(left);
     dialMinutes = left / MS_PER_SECOND / 60;
@@ -90,7 +122,9 @@ export function TimerScreen({ snapshot, store }: TimerScreenProps) {
 
   const onMain = (): void => {
     setAbortArmedAt(null);
-    if (!running) store.dispatch({ type: 'start' });
+    if (done) store.dispatch({ type: 'startBreak' });
+    else if (phase === 'break') store.dispatch({ type: 'endBreak' });
+    else if (!running) store.dispatch({ type: 'start' });
     else store.dispatch({ type: paused ? 'resume' : 'pause' });
   };
 
@@ -107,12 +141,27 @@ export function TimerScreen({ snapshot, store }: TimerScreenProps) {
   const errorText = error?.text ?? noticeText;
   const runEnd = projectedEnd(state, now);
 
+  let title = 'Jaki jest twój cel?';
+  if (running) title = state.intent === '' ? RUN_TITLE_FALLBACK : state.intent;
+  else if (done) title = DONE_TITLE;
+  else if (phase === 'break') title = BREAK_TITLE;
+
+  const doneVars: CSSProperties | undefined = done
+    ? ({
+        '--color-text': onColor,
+        '--color-text-secondary': onColor,
+        '--color-dial-ticks': onColor,
+        '--color-on': onColor,
+      } as CSSProperties)
+    : undefined;
+  const flashing = done && state.doneAt !== null && now - state.doneAt < FLASH_TOTAL_MS;
+
   return (
-    <div className="timer">
-      <h1 className="timer-title">
-        {running ? (state.intent === '' ? RUN_TITLE_FALLBACK : state.intent) : 'Jaki jest twój cel?'}
-      </h1>
-      {running ? null : (
+    <div className={`timer timer-${phase}`} style={doneVars}>
+      {flashing ? <div className="flash" aria-hidden="true" /> : null}
+      <Header showBreakButton={phase === 'idle'} onBreakNow={() => store.dispatch({ type: 'startBreak' })} />
+      <h1 className="timer-title">{title}</h1>
+      {phase === 'idle' ? (
         <input
           className="intent"
           aria-label="Intencja"
@@ -121,24 +170,30 @@ export function TimerScreen({ snapshot, store }: TimerScreenProps) {
           value={state.intent}
           onChange={(event) => store.dispatch({ type: 'patch', patch: { intent: event.target.value } })}
         />
-      )}
+      ) : null}
       <section className="card">
         <div className="dial-box">
           <Dial
             minutes={dialMinutes}
-            color={project.color}
-            readOnly={running}
+            color={dialColor}
+            {...(arcMinutes === undefined ? {} : { arcMinutes })}
+            {...(dialLabel === undefined ? {} : { label: dialLabel })}
+            hand={showHand}
+            readOnly={phase !== 'idle'}
             onDrag={(angle) => store.dispatch({ type: 'dragDial', angle })}
             onStep={(delta) => store.dispatch({ type: 'stepDial', delta })}
           />
         </div>
         <TimeRow
           time={time}
-          hideSub={running}
+          hideSub={phase !== 'idle'}
+          hideAdd={done || phase === 'break'}
           onSubFive={() => store.dispatch({ type: 'subFive' })}
           onAddFive={() => store.dispatch({ type: running ? 'plusFive' : 'addFive' })}
         />
-        {running && state.runStart !== null && runEnd !== null ? (
+        {statusText !== null ? (
+          <StatusRange text={statusText} />
+        ) : running && state.runStart !== null && runEnd !== null ? (
           <RunRange start={state.runStart} end={runEnd} paused={paused} />
         ) : (
           <RangeField now={now} end={idleEnd} onCommit={commitEnd} />
@@ -156,7 +211,7 @@ export function TimerScreen({ snapshot, store }: TimerScreenProps) {
       ) : null}
       <Actions
         color={project.color}
-        phase={running ? 'run' : 'idle'}
+        phase={phase}
         paused={paused}
         abortArmed={abortArmed}
         mainRef={mainRef}
@@ -166,6 +221,8 @@ export function TimerScreen({ snapshot, store }: TimerScreenProps) {
           store.dispatch({ type: 'endEarly' });
         }}
         onAbort={onAbort}
+        onPlusFive={() => store.dispatch({ type: done ? 'plusFiveFocus' : 'plusFiveBreak' })}
+        onSkipBreak={() => store.dispatch({ type: 'skipBreak' })}
       />
     </div>
   );

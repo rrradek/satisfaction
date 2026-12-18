@@ -207,3 +207,99 @@
   background: none;
   color: #ff9a9e;
 }
+
+/* Header with the cup button (spec §5) */
+.timer-header {
+  display: flex;
+  justify-content: flex-end;
+  flex: none;
+}
+
+.icon-button {
+  width: var(--hit-target-min);
+  height: var(--hit-target-min);
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--color-text);
+}
+
+.icon-button svg {
+  width: 24px;
+  height: 24px;
+}
+
+/* Done phase (spec §4, §11): colors come from --color-text etc. set on .timer */
+.timer-done .card,
+.timer-done .range {
+  background: rgba(0, 0, 0, 0.14);
+  box-shadow: none;
+}
+
+.timer-done .step-button,
+.timer-done .secondary {
+  background: rgba(255, 255, 255, 0.18);
+  color: var(--color-on);
+}
+
+.timer-done .secondary-muted {
+  background: none;
+  color: var(--color-on);
+  opacity: 0.8;
+}
+
+.cta-done {
+  background: #fff;
+}
+
+.timer-done .dial-static {
+  cursor: default;
+}
+
+/* Break phase (spec §4, §12) */
+.timer-break .card {
+  background: var(--color-break-surface);
+  box-shadow: inset 0 0 0 1px var(--color-break-border);
+}
+
+.timer-break .range {
+  background: rgba(0, 0, 0, 0.2);
+}
+
+.cta-break {
+  background: #f0f0f2;
+  color: #1d1d1f;
+}
+
+.secondary-muted {
+  background: none;
+  color: var(--color-text-secondary);
+}
+
+/* Triple flash at the end of a session: white overlay 0 → 22% → 0, 1.6 s, 3 times (spec §11) */
+.flash {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  background: #fff;
+  opacity: 0;
+  pointer-events: none;
+  animation: flash 1.6s ease-in-out 3;
+}
+
+@keyframes flash {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 0.22;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flash {
+    display: none;
+  }
+}

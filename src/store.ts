@@ -1,6 +1,6 @@
 import { AUTO_SAVE_TEXT, SAVE_ERROR_TEXT, createEffectRunner, type EffectRunner } from './effects';
 import { reduce, type Action, type AppState } from './domain/state';
-import { timerMachine, type IdGenerator, type RunAction } from './domain/timerMachine';
+import { timerMachine, type IdGenerator, type TimerAction } from './domain/timerMachine';
 import { loadState, saveState } from './storage/appState';
 import { openEntriesDb } from './storage/entriesDb';
 
@@ -17,7 +17,7 @@ export interface Snapshot {
   notice: Notice | null;
 }
 
-export type StoreAction = Action | RunAction;
+export type StoreAction = Action | TimerAction;
 
 export interface Store {
   subscribe(listener: () => void): () => void;
@@ -43,9 +43,14 @@ const RUN_ACTIONS: ReadonlySet<string> = new Set([
   'endEarly',
   'abort',
   'tick',
+  'plusFiveFocus',
+  'startBreak',
+  'skipBreak',
+  'plusFiveBreak',
+  'endBreak',
 ]);
 
-function isRunAction(action: StoreAction): action is RunAction {
+function isRunAction(action: StoreAction): action is TimerAction {
   return RUN_ACTIONS.has(action.type);
 }
 

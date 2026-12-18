@@ -23,6 +23,15 @@ interface RunRangeProps {
   paused: boolean;
 }
 
+/** Range field 5c with a status text (`done`, `break`; §11, §12). */
+export function StatusRange({ text }: { text: string }) {
+  return (
+    <div className="range">
+      <span>{text}</span>
+    </div>
+  );
+}
+
 /** Range field 5c in `run` (§9): „start → koniec”, or „Pauza · start → przewidywany koniec”. */
 export function RunRange({ start, end, paused }: RunRangeProps) {
   return (

@@ -18,14 +18,29 @@ interface DialProps {
   minutes: number;
   /** Project color (§6). */
   color: string;
-  /** Dragging and keys are off in `run` (§9). */
+  /** Minutes for the arc above 60 min; defaults to `minutes` (overtime in `done`, §11). */
+  arcMinutes?: number;
+  /** Hand with glow and hub; off in `done` (§11). */
+  hand?: boolean;
+  /** Accessible label of the read-only dial. */
+  label?: string;
+  /** Dragging and keys are off outside `idle` (§9). */
   readOnly?: boolean;
-  onDrag: (angle: number) => void;
-  onStep: (delta: 1 | -1) => void;
+  onDrag?: (angle: number) => void;
+  onStep?: (delta: 1 | -1) => void;
 }
 
 /** Dial of the idle phase (§6, §7): ticks, wedge, arc above 60 min, hand with glow. */
-export function Dial({ minutes, color, readOnly = false, onDrag, onStep }: DialProps) {
+export function Dial({
+  minutes,
+  color,
+  arcMinutes = minutes,
+  hand: showHand = true,
+  label = 'Pozostały czas sesji',
+  readOnly = false,
+  onDrag,
+  onStep,
+}: DialProps) {
   const svgRef = useRef<SVGSVGElement>(null);
   const dragging = useRef(false);
 
@@ -35,7 +50,7 @@ export function Dial({ minutes, color, readOnly = false, onDrag, onStep }: DialP
     const rect = svg.getBoundingClientRect();
     const dx = event.clientX - (rect.left + rect.width / 2);
     const dy = event.clientY - (rect.top + rect.height / 2);
-    onDrag(angleFromPoint(dx, dy));
+    onDrag?.(angleFromPoint(dx, dy));
   };
 
   const onPointerDown = (event: PointerEvent<SVGSVGElement>): void => {
@@ -59,10 +74,10 @@ export function Dial({ minutes, color, readOnly = false, onDrag, onStep }: DialP
   const onKeyDown = (event: KeyboardEvent<SVGSVGElement>): void => {
     if (event.key === 'ArrowUp' || event.key === 'ArrowRight') {
       event.preventDefault();
-      onStep(1);
+      onStep?.(1);
     } else if (event.key === 'ArrowDown' || event.key === 'ArrowLeft') {
       event.preventDefault();
-      onStep(-1);
+      onStep?.(-1);
     }
   };
 
@@ -75,7 +90,7 @@ export function Dial({ minutes, color, readOnly = false, onDrag, onStep }: DialP
       className={readOnly ? 'dial dial-static' : 'dial'}
       viewBox="-110 -110 220 220"
       {...(readOnly
-        ? { role: 'img', 'aria-label': 'Pozostały czas sesji' }
+        ? { role: 'img', 'aria-label': label }
         : {
             role: 'slider',
             tabIndex: 0,
@@ -94,11 +109,15 @@ export function Dial({ minutes, color, readOnly = false, onDrag, onStep }: DialP
       <path d={TICKS.thick} stroke="var(--color-dial-ticks)" strokeWidth={2.6} strokeLinecap="round" fill="none" />
       <circle r={WEDGE_RADIUS} fill={color} opacity={0.2} />
       <path d={wedgePath(fraction)} fill={color} />
-      <path d={overArcPath(minutes)} fill="none" stroke={color} strokeWidth={5} strokeLinecap="round" />
-      <line x1={0} y1={0} x2={hand.x} y2={hand.y} stroke={color} strokeWidth={13} strokeLinecap="round" opacity={0.22} />
-      <line x1={0} y1={0} x2={hand.x} y2={hand.y} stroke={color} strokeWidth={4.5} strokeLinecap="round" />
-      <circle r={15.5} fill="#fff" opacity={0.28} />
-      <circle r={10.5} fill="#ddd7d7" />
+      <path d={overArcPath(arcMinutes)} fill="none" stroke={color} strokeWidth={5} strokeLinecap="round" />
+      {showHand ? (
+        <>
+          <line x1={0} y1={0} x2={hand.x} y2={hand.y} stroke={color} strokeWidth={13} strokeLinecap="round" opacity={0.22} />
+          <line x1={0} y1={0} x2={hand.x} y2={hand.y} stroke={color} strokeWidth={4.5} strokeLinecap="round" />
+          <circle r={15.5} fill="#fff" opacity={0.28} />
+          <circle r={10.5} fill="#ddd7d7" />
+        </>
+      ) : null}
     </svg>
   );
 }
