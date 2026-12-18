@@ -51,7 +51,9 @@ export default function App() {
 
   return (
     <main className="app-column">
-      <TimerScreen snapshot={snapshot} store={store} onUserGesture={audio.unlock} />
+      <TimerScreen snapshot={snapshot} store={store} onUserGesture={audio.unlock}
+        onPreviewBowl={() => audio.preview('bowl')}
+      />
     </main>
   );
 }

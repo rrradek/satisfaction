@@ -1,4 +1,5 @@
 import type { AppState } from './state';
+import { reminderTimes } from './reminders';
 import { breakEnd } from './timerMachine';
 
 /** `bowl`: focus reminder (§10). `chime`: end of session or break (§11, §12). */
@@ -23,7 +24,7 @@ export const LATE_SOUND_MS = 2000;
  * the chime already scheduled at `runEnd`.
  */
 export function audioPlan(state: AppState, now: number): PlannedSound[] {
-  const plan: PlannedSound[] = [];
+  const plan: PlannedSound[] = reminderTimes(state).map((at) => ({ sound: 'bowl', at }));
   const chimeAt = chimeTime(state);
   if (chimeAt !== null) plan.push({ sound: 'chime', at: chimeAt });
   return plan.filter((item) => item.at >= now - LATE_SOUND_MS);

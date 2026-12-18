@@ -22,6 +22,8 @@ export interface AudioScheduler {
    * scheduled ahead in the `AudioContext`, unchanged ones are left alone (spec §17.2).
    */
   sync(plan: readonly PlannedSound[]): void;
+  /** Plays `sound` right now (the „Odsłuchaj dźwięk misy” button). Call it from a click handler. */
+  preview(sound: Sound): void;
 }
 
 interface Scheduled {
@@ -83,6 +85,24 @@ export function createAudioScheduler<C extends SchedulerContext>(
         return;
       }
       ctx.resume().then(reschedule, () => undefined);
+    },
+    preview(sound) {
+      if (ctx === null) {
+        ctx = createContext();
+        if (ctx === null) return;
+      }
+      const context = ctx;
+      if (context.state === 'running') {
+        play(context, sound, context.currentTime);
+        return;
+      }
+      context.resume().then(
+        () => {
+          play(context, sound, context.currentTime);
+          reschedule();
+        },
+        () => undefined,
+      );
     },
     sync(next) {
       plan = next;
