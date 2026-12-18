@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { formatCountdown } from './domain/format';
+import { breakView, doneView } from './domain/phaseText';
 import { remainingMs } from './domain/timerMachine';
 import { store } from './store';
 import { TimerScreen } from './ui/timer/TimerScreen';
@@ -16,17 +17,29 @@ export default function App() {
     return () => store.stop();
   }, []);
 
-  // Window title (§3, §9): „mm:ss · projekt” during a session.
-  const projectName = state.projects.find((p) => p.id === state.pid)?.name ?? '';
-  const title =
-    phase === 'run' ? `${formatCountdown(remainingMs(state, now))} · ${projectName}` : DEFAULT_TITLE;
+  // Window title (§3, §9, §11, §12).
+  const project = state.projects.find((p) => p.id === state.pid);
+  const projectName = project?.name ?? '';
+  let title = DEFAULT_TITLE;
+  if (phase === 'run') title = `${formatCountdown(remainingMs(state, now))} · ${projectName}`;
+  else if (phase === 'done') title = doneView(state, now).windowTitle;
+  else if (phase === 'break') title = breakView(state, now).windowTitle;
   useEffect(() => {
-    if (phase === 'idle' || phase === 'run') document.title = title;
-  }, [phase, title]);
+    document.title = title;
+  }, [title]);
+
+  // Page background: project color in `done`, lighter grey in `break` (§4). The body animates it (0.6 s).
+  const background = phase === 'done' ? (project?.color ?? '') : phase === 'break' ? 'var(--color-break-bg)' : '';
+  useEffect(() => {
+    document.body.style.backgroundColor = background;
+    return () => {
+      document.body.style.backgroundColor = '';
+    };
+  }, [background]);
 
   return (
     <main className="app-column">
-      {phase === 'idle' || phase === 'run' ? <TimerScreen snapshot={snapshot} store={store} /> : null}
+      <TimerScreen snapshot={snapshot} store={store} />
     </main>
   );
 }

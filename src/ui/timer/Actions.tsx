@@ -1,8 +1,9 @@
 import type { Ref } from 'react';
+import type { Phase } from '../../domain/state';
 
 interface ActionsProps {
   color: string;
-  phase: 'idle' | 'run';
+  phase: Phase;
   paused: boolean;
   abortArmed: boolean;
   /** Ref for the main button, so Space can click it. */
@@ -10,18 +11,44 @@ interface ActionsProps {
   onMain: () => void;
   onEndEarly: () => void;
   onAbort: () => void;
+  /** „+5 min skupienia” (`done`) and „+5 min przerwy” (`break`). */
+  onPlusFive: () => void;
+  /** „Pomiń przerwę” (`done`). */
+  onSkipBreak: () => void;
 }
 
-function mainLabel(phase: 'idle' | 'run', paused: boolean): string {
-  if (phase === 'idle') return 'Rozpocznij sesję';
-  return paused ? 'Wznów' : 'Pauza';
+function mainLabel(phase: Phase, paused: boolean): string {
+  switch (phase) {
+    case 'idle':
+      return 'Rozpocznij sesję';
+    case 'run':
+      return paused ? 'Wznów' : 'Pauza';
+    case 'done':
+      return 'Przerwa 5 min';
+    case 'break':
+      return 'Zacznij nową sesję';
+  }
 }
 
-/** Actions block 7 (§5): main button and secondary buttons for `idle` and `run`. */
-export function Actions({ color, phase, paused, abortArmed, mainRef, onMain, onEndEarly, onAbort }: ActionsProps) {
+/** Actions block 7 (§5): main button and secondary buttons for every phase (§7, §9, §11, §12). */
+export function Actions({
+  color,
+  phase,
+  paused,
+  abortArmed,
+  mainRef,
+  onMain,
+  onEndEarly,
+  onAbort,
+  onPlusFive,
+  onSkipBreak,
+}: ActionsProps) {
+  const mainClass = `cta cta-${phase}`;
+  const mainStyle =
+    phase === 'idle' || phase === 'run' ? { background: color } : phase === 'done' ? { color } : undefined;
   return (
     <div className="actions">
-      <button ref={mainRef} type="button" className="cta" style={{ background: color }} onClick={onMain}>
+      <button ref={mainRef} type="button" className={mainClass} style={mainStyle} onClick={onMain}>
         {mainLabel(phase, paused)}
       </button>
       {phase === 'run' ? (
@@ -33,6 +60,21 @@ export function Actions({ color, phase, paused, abortArmed, mainRef, onMain, onE
             {abortArmed ? 'Kliknij jeszcze raz, by przerwać' : 'Przerwij bez zapisu'}
           </button>
         </>
+      ) : null}
+      {phase === 'done' ? (
+        <>
+          <button type="button" className="secondary" onClick={onPlusFive}>
+            +5 min skupienia
+          </button>
+          <button type="button" className="secondary secondary-muted" onClick={onSkipBreak}>
+            Pomiń przerwę
+          </button>
+        </>
+      ) : null}
+      {phase === 'break' ? (
+        <button type="button" className="secondary" onClick={onPlusFive}>
+          +5 min przerwy
+        </button>
       ) : null}
     </div>
   );
