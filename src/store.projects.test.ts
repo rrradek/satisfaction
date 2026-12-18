@@ -64,4 +64,19 @@ describe('deleting a project', () => {
     store.dispatch({ type: 'deleteProject', id: 'youtube' });
     await vi.waitFor(() => expect(store.getSnapshot().state.pid).toBe('focus-doubler'));
   });
+
+  it('notifies history listeners once the snapshot is written', async () => {
+    await db.put(entry('a', 'youtube'));
+    const store = createStore(createDefaultState(), () => 5000, vi.fn(), {
+      runEffects: () => Promise.resolve({}),
+      newId: () => 'id',
+      getDb: () => Promise.resolve(db),
+    });
+    const listener = vi.fn();
+    store.subscribeHistory(listener);
+    store.dispatch({ type: 'deleteProject', id: 'youtube' });
+    await vi.waitFor(() => expect(store.getSnapshot().state.projects).toHaveLength(1));
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect((await db.getAll())[0]).toMatchObject({ projectName: 'Kanał YouTube' });
+  });
 });

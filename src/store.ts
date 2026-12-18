@@ -22,6 +22,8 @@ export type StoreAction = Action | TimerAction;
 export interface Store {
   subscribe(listener: () => void): () => void;
   getSnapshot(): Snapshot;
+  /** Called after every history write finished (successfully or not). */
+  subscribeHistory(listener: () => void): () => void;
   dispatch(action: StoreAction): void;
   start(): void;
   stop(): void;
@@ -64,6 +66,7 @@ export function createStore(
 ): Store {
   let snapshot: Snapshot = { state: initial, now: clock(), notice: null };
   const listeners = new Set<() => void>();
+  const historyListeners = new Set<() => void>();
   let timer: ReturnType<typeof setInterval> | undefined;
   let pendingWrites = 0;
 
@@ -98,6 +101,7 @@ export function createStore(
     } finally {
       pendingWrites -= 1;
       if (pendingWrites === 0) persist(snapshot.state);
+      historyListeners.forEach((l) => l());
     }
   };
 
@@ -118,6 +122,7 @@ export function createStore(
             snapshot = { ...snapshot, state: reduce(snapshot.state, action, now) };
             if (pendingWrites === 0) persist(snapshot.state);
             emit();
+            historyListeners.forEach((l) => l());
           });
         return;
       }
@@ -157,6 +162,12 @@ export function createStore(
       };
     },
     getSnapshot: () => snapshot,
+    subscribeHistory(listener) {
+      historyListeners.add(listener);
+      return () => {
+        historyListeners.delete(listener);
+      };
+    },
     dispatch,
     start() {
       if (timer !== undefined) return;
@@ -176,7 +187,7 @@ export function createStore(
 
 /** App-wide store backed by localStorage and IndexedDB. `Date.now()` is fine here, outside the domain. */
 let dbPromise: ReturnType<typeof openEntriesDb> | undefined;
-function getDb(): ReturnType<typeof openEntriesDb> {
+export function getDb(): ReturnType<typeof openEntriesDb> {
   dbPromise ??= openEntriesDb().catch((error: unknown) => {
     dbPromise = undefined;
     throw error;

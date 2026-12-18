@@ -11,11 +11,13 @@ import { isAbortArmed, projectedEnd, remainingMs } from '../../domain/timerMachi
 import { NOTICE_VISIBLE_MS, type Snapshot, type Store } from '../../store';
 import { Actions } from './Actions';
 import { Dial } from './Dial';
+import { Dots } from './Dots';
 import { Header } from './Header';
 import { ProjectMenu } from './ProjectMenu';
 import { ProjectPill } from './ProjectPill';
 import { RangeField, RunRange, StatusRange } from './RangeField';
 import { TimeRow } from './TimeRow';
+import { useTodayEntries } from './useTodayEntries';
 import { asSpaceTarget, isSpaceBlocked } from './spaceKey';
 
 const ERROR_VISIBLE_MS = NOTICE_VISIBLE_MS;
@@ -30,7 +32,7 @@ const FLASH_TOTAL_MS = 3 * 1600;
 
 interface TimerScreenProps {
   snapshot: Snapshot;
-  store: Pick<Store, 'dispatch'>;
+  store: Pick<Store, 'dispatch' | 'subscribeHistory'>;
   /** Called from the start and break clicks, so audio may play later (§17.2). */
   onUserGesture?: () => void;
 }
@@ -48,6 +50,7 @@ export function TimerScreen({ snapshot, store, onUserGesture }: TimerScreenProps
   const [error, setError] = useState<ErrorLine | null>(null);
   const [abortArmedAt, setAbortArmedAt] = useState<number | null>(null);
   const mainRef = useRef<HTMLButtonElement>(null);
+  const todayEntries = useTodayEntries(store, now);
   const [menuOpen, setMenuOpen] = useState(false);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
 
@@ -166,10 +169,13 @@ export function TimerScreen({ snapshot, store, onUserGesture }: TimerScreenProps
   return (
     <div className={`timer timer-${phase}`} style={doneVars}>
       {flashing ? <div className="flash" aria-hidden="true" /> : null}
-      <Header showBreakButton={phase === 'idle'} onBreakNow={() => {
+      <Header
+        showBreakButton={phase === 'idle'}
+        onBreakNow={() => {
           onUserGesture?.();
           store.dispatch({ type: 'startBreak' });
         }}
+        dots={<Dots entries={todayEntries} projects={state.projects} now={now} done={done} onColor={onColor} />}
       />
       <h1 className="timer-title">{title}</h1>
       {phase !== 'break' ? (

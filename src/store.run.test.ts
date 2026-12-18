@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it, vi } from 'vitest';
 import { createDefaultState, type AppState } from './domain/state';
-import { createEffectRunner, SAVE_ERROR_TEXT, AUTO_SAVE_TEXT } from './effects';
+import { createEffectRunner, SAVE_ERROR_TEXT, AUTO_SAVE_TEXT, type EffectRunner } from './effects';
 import { openEntriesDb } from './storage/entriesDb';
 import { createStore } from './store';
 
@@ -116,5 +116,61 @@ describe('store run phase', () => {
     await flush();
     expect(store.getSnapshot().state.phase).toBe('idle');
     expect(store.getSnapshot().notice?.text).toBe(AUTO_SAVE_TEXT);
+  });
+
+  describe('subscribeHistory', () => {
+    function makeStore(runEffects: EffectRunner): {
+      store: ReturnType<typeof createStore>;
+      setTime: (t: number) => void;
+    } {
+      let t = T0;
+      const store = createStore(oneMinuteState(), () => t, vi.fn(), { runEffects, newId });
+      return { store, setTime: (v) => (t = v) };
+    }
+
+    it('notifies after a session run to zero is saved', async () => {
+      const { store, setTime } = makeStore(() => Promise.resolve({}));
+      const listener = vi.fn();
+      store.subscribeHistory(listener);
+      store.dispatch({ type: 'start' });
+      setTime(T0 + MINUTE);
+      store.dispatch({ type: 'tick' });
+      await flush();
+      expect(listener).toHaveBeenCalledTimes(1);
+    });
+
+    it('notifies after ending a session early', async () => {
+      const { store, setTime } = makeStore(() => Promise.resolve({}));
+      const listener = vi.fn();
+      store.subscribeHistory(listener);
+      store.dispatch({ type: 'start' });
+      setTime(T0 + 10_000);
+      store.dispatch({ type: 'endEarly' });
+      await flush();
+      expect(listener).toHaveBeenCalledTimes(1);
+    });
+
+    it('notifies even when the write fails', async () => {
+      const { store, setTime } = makeStore(() => Promise.reject(new Error('quota')));
+      const listener = vi.fn();
+      store.subscribeHistory(listener);
+      store.dispatch({ type: 'start' });
+      setTime(T0 + MINUTE);
+      store.dispatch({ type: 'tick' });
+      await flush();
+      expect(listener).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not notify after unsubscribing', async () => {
+      const { store, setTime } = makeStore(() => Promise.resolve({}));
+      const listener = vi.fn();
+      const unsubscribe = store.subscribeHistory(listener);
+      unsubscribe();
+      store.dispatch({ type: 'start' });
+      setTime(T0 + MINUTE);
+      store.dispatch({ type: 'tick' });
+      await flush();
+      expect(listener).not.toHaveBeenCalled();
+    });
   });
 });
