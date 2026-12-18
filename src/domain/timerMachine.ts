@@ -106,6 +106,9 @@ export function timerMachine(
       return plusFiveBreak(state, now);
     case 'endBreak':
       return endBreak(state, now, newId);
+    case 'tick':
+      if (state.phase === 'break') return breakTick(state, now);
+      break;
     default:
       break;
   }
@@ -209,6 +212,19 @@ function plusFiveBreak(state: AppState, now: number): Transition {
     state: { ...state, brkLen: base + BREAK_SEC, brkRang: false },
     effects: NO_EFFECTS,
   };
+}
+
+/** Planned end of the break, ms epoch; `null` outside `break` (spec §12). */
+export function breakEnd(state: AppState): number | null {
+  if (state.phase !== 'break' || state.brkStart === null) return null;
+  return state.brkStart + state.brkLen * 1000;
+}
+
+/** Marks the break chime as played once the break reaches zero (`brkRang`, spec §12). */
+function breakTick(state: AppState, now: number): Transition {
+  const end = breakEnd(state);
+  if (end === null || state.brkRang || now < end) return unchanged(state);
+  return { state: { ...state, brkRang: true }, effects: NO_EFFECTS };
 }
 
 /** „Zacznij nową sesję”: saves the break (at most 60 min) and returns to `idle`. */
