@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { colorOn, formatClock, formatCountdown } from '../../domain/format';
 import {
   END_TIME_ERROR_TOO_LONG,
@@ -13,6 +13,8 @@ import { Actions } from './Actions';
 import { Dial } from './Dial';
 import { Dots } from './Dots';
 import { Header } from './Header';
+import { ProjectMenu } from './ProjectMenu';
+import { ProjectPill } from './ProjectPill';
 import { RangeField, RunRange, StatusRange } from './RangeField';
 import { TimeRow } from './TimeRow';
 import { useTodayEntries } from './useTodayEntries';
@@ -31,6 +33,8 @@ const FLASH_TOTAL_MS = 3 * 1600;
 interface TimerScreenProps {
   snapshot: Snapshot;
   store: Pick<Store, 'dispatch' | 'subscribeHistory'>;
+  /** Called from the start and break clicks, so audio may play later (§17.2). */
+  onUserGesture?: () => void;
 }
 
 interface ErrorLine {
@@ -38,7 +42,7 @@ interface ErrorLine {
 }
 
 /** Timer screen for all four phases (§5, §7, §9, §11, §12). */
-export function TimerScreen({ snapshot, store }: TimerScreenProps) {
+export function TimerScreen({ snapshot, store, onUserGesture }: TimerScreenProps) {
   const { state, now, notice } = snapshot;
   const { phase } = state;
   const running = phase === 'run';
@@ -47,6 +51,8 @@ export function TimerScreen({ snapshot, store }: TimerScreenProps) {
   const [abortArmedAt, setAbortArmedAt] = useState<number | null>(null);
   const mainRef = useRef<HTMLButtonElement>(null);
   const todayEntries = useTodayEntries(store, now);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
 
   const lockExpired = state.endLock !== null && state.endLock - now < 60 * MS_PER_SECOND;
   useEffect(() => {
@@ -125,6 +131,7 @@ export function TimerScreen({ snapshot, store }: TimerScreenProps) {
 
   const onMain = (): void => {
     setAbortArmedAt(null);
+    onUserGesture?.();
     if (done) store.dispatch({ type: 'startBreak' });
     else if (phase === 'break') store.dispatch({ type: 'endBreak' });
     else if (!running) store.dispatch({ type: 'start' });
@@ -164,10 +171,32 @@ export function TimerScreen({ snapshot, store }: TimerScreenProps) {
       {flashing ? <div className="flash" aria-hidden="true" /> : null}
       <Header
         showBreakButton={phase === 'idle'}
-        onBreakNow={() => store.dispatch({ type: 'startBreak' })}
+        onBreakNow={() => {
+          onUserGesture?.();
+          store.dispatch({ type: 'startBreak' });
+        }}
         dots={<Dots entries={todayEntries} projects={state.projects} now={now} done={done} onColor={onColor} />}
       />
       <h1 className="timer-title">{title}</h1>
+      {phase !== 'break' ? (
+        <div className="project-wrap">
+          <ProjectPill
+            project={project}
+            active={phase === 'idle'}
+            open={menuOpen}
+            onToggle={() => setMenuOpen((open) => !open)}
+          />
+          {menuOpen && phase === 'idle' ? (
+            <ProjectMenu
+              projects={state.projects}
+              selectedId={project.id}
+              store={store}
+              newId={() => crypto.randomUUID()}
+              onClose={closeMenu}
+            />
+          ) : null}
+        </div>
+      ) : null}
       {phase === 'idle' ? (
         <input
           className="intent"

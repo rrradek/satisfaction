@@ -2,7 +2,7 @@ import { AUTO_SAVE_TEXT, SAVE_ERROR_TEXT, createEffectRunner, type EffectRunner 
 import { reduce, type Action, type AppState } from './domain/state';
 import { timerMachine, type IdGenerator, type TimerAction } from './domain/timerMachine';
 import { loadState, saveState } from './storage/appState';
-import { openEntriesDb } from './storage/entriesDb';
+import { openEntriesDb, type EntriesDb } from './storage/entriesDb';
 
 /** Message for the error line, shown for `NOTICE_VISIBLE_MS` after `at`. */
 export interface Notice {
@@ -32,6 +32,8 @@ export interface Store {
 export interface StoreDeps {
   runEffects: EffectRunner;
   newId: IdGenerator;
+  /** Opens the history database; used to snapshot a project before it is deleted (§14.3). */
+  getDb?: () => Promise<EntriesDb>;
 }
 
 export const TICK_MS = 250;
@@ -106,6 +108,24 @@ export function createStore(
   const dispatch = (action: StoreAction): void => {
     const now = clock();
     const previous = snapshot.state;
+    if (action.type === 'deleteProject' && deps?.getDb) {
+      const doomed = previous.projects.find((p) => p.id === action.id);
+      if (doomed !== undefined && reduce(previous, action, now) !== previous) {
+        // Entries get the last name and color first; the project disappears only after that.
+        pendingWrites += 1;
+        void deps
+          .getDb()
+          .then((db) => db.snapshotProject(doomed.id, doomed.name, doomed.color))
+          .catch(() => notify(SAVE_ERROR_TEXT, now))
+          .finally(() => {
+            pendingWrites -= 1;
+            snapshot = { ...snapshot, state: reduce(snapshot.state, action, now) };
+            if (pendingWrites === 0) persist(snapshot.state);
+            emit();
+          });
+        return;
+      }
+    }
     if (!isRunAction(action)) {
       const state = reduce(previous, action, now);
       snapshot = { ...snapshot, state, now };
@@ -180,5 +200,5 @@ export const store: Store = createStore(
   (s) => {
     saveState(s);
   },
-  { runEffects: createEffectRunner(getDb), newId: () => crypto.randomUUID() },
+  { runEffects: createEffectRunner(getDb), newId: () => crypto.randomUUID(), getDb },
 );

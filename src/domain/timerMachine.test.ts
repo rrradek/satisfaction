@@ -465,6 +465,15 @@ describe('§12: break', () => {
     expect(step(s, { type: 'plusFive' }, B0 + MIN)).toEqual({ state: s, effects: {} });
   });
 
+  it('tick at the end of the break marks the chime as played, once', () => {
+    const s = inBreak();
+    expect(step(s, { type: 'tick' }, B0 + 5 * MIN - 1).state).toBe(s);
+    const rang = step(s, { type: 'tick' }, B0 + 5 * MIN).state;
+    expect(rang.brkRang).toBe(true);
+    expect(rang.phase).toBe('break');
+    expect(step(rang, { type: 'tick' }, B0 + 6 * MIN).state).toBe(rang);
+  });
+
   it('endBreak and plusFiveBreak are no-ops outside break', () => {
     const s = idle();
     expect(step(s, { type: 'endBreak' }, T0)).toEqual({ state: s, effects: {} });
