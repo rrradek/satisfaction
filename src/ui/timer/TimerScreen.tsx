@@ -31,6 +31,8 @@ interface TimerScreenProps {
   store: Pick<Store, 'dispatch'>;
   /** Called from the start and break clicks, so audio may play later (§17.2). */
   onUserGesture?: () => void;
+  /** „Odsłuchaj dźwięk misy” in the bell popover (§10). */
+  onPreviewBowl?: () => void;
 }
 
 interface ErrorLine {
@@ -38,7 +40,7 @@ interface ErrorLine {
 }
 
 /** Timer screen for all four phases (§5, §7, §9, §11, §12). */
-export function TimerScreen({ snapshot, store, onUserGesture }: TimerScreenProps) {
+export function TimerScreen({ snapshot, store, onUserGesture, onPreviewBowl }: TimerScreenProps) {
   const { state, now, notice } = snapshot;
   const { phase } = state;
   const running = phase === 'run';
@@ -162,7 +164,13 @@ export function TimerScreen({ snapshot, store, onUserGesture }: TimerScreenProps
   return (
     <div className={`timer timer-${phase}`} style={doneVars}>
       {flashing ? <div className="flash" aria-hidden="true" /> : null}
-      <Header showBreakButton={phase === 'idle'} onBreakNow={() => {
+      <Header
+        showBell={!done}
+        remEvery={state.remEvery}
+        onReminderChange={(minutes) => store.dispatch({ type: 'patch', patch: { remEvery: minutes } })}
+        onReminderPreview={() => onPreviewBowl?.()}
+        showBreakButton={phase === 'idle'}
+        onBreakNow={() => {
           onUserGesture?.();
           store.dispatch({ type: 'startBreak' });
         }}

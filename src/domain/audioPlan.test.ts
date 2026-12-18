@@ -11,8 +11,9 @@ function step(state: AppState, action: TimerAction, now: number): AppState {
   return timerMachine(state, action, now, () => `id-${++n}`).state;
 }
 
+/** Reminders are off here, so these tests only look at the chime; `reminders.test.ts` covers bowls. */
 function started(minutes = 45): AppState {
-  return step({ ...createDefaultState(), dur: minutes * 60 }, { type: 'start' }, T0);
+  return step({ ...createDefaultState(), dur: minutes * 60, remEvery: 0 }, { type: 'start' }, T0);
 }
 
 const chime = (at: number) => [{ sound: 'chime', at }];
