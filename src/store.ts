@@ -1,32 +1,128 @@
+import { AUTO_SAVE_TEXT, SAVE_ERROR_TEXT, createEffectRunner, type EffectRunner } from './effects';
 import { reduce, type Action, type AppState } from './domain/state';
+import { timerMachine, type IdGenerator, type RunAction } from './domain/timerMachine';
 import { loadState, saveState } from './storage/appState';
+import { openEntriesDb } from './storage/entriesDb';
+
+/** Message for the error line, shown for `NOTICE_VISIBLE_MS` after `at`. */
+export interface Notice {
+  text: string;
+  at: number;
+}
 
 export interface Snapshot {
   state: AppState;
   /** Last tick time, ms epoch. */
   now: number;
+  notice: Notice | null;
 }
+
+export type StoreAction = Action | RunAction;
 
 export interface Store {
   subscribe(listener: () => void): () => void;
   getSnapshot(): Snapshot;
-  dispatch(action: Action): void;
+  dispatch(action: StoreAction): void;
   start(): void;
   stop(): void;
 }
 
+export interface StoreDeps {
+  runEffects: EffectRunner;
+  newId: IdGenerator;
+}
+
 export const TICK_MS = 250;
+export const NOTICE_VISIBLE_MS = 3500;
+
+const RUN_ACTIONS: ReadonlySet<string> = new Set([
+  'start',
+  'pause',
+  'resume',
+  'plusFive',
+  'endEarly',
+  'abort',
+  'tick',
+]);
+
+function isRunAction(action: StoreAction): action is RunAction {
+  return RUN_ACTIONS.has(action.type);
+}
 
 export function createStore(
   initial: AppState,
   clock: () => number,
   persist: (state: AppState) => void,
+  deps?: StoreDeps,
 ): Store {
-  let snapshot: Snapshot = { state: initial, now: clock() };
+  let snapshot: Snapshot = { state: initial, now: clock(), notice: null };
   const listeners = new Set<() => void>();
   let timer: ReturnType<typeof setInterval> | undefined;
+  let pendingWrites = 0;
 
   const emit = (): void => listeners.forEach((l) => l());
+
+  const notify = (text: string, at: number): void => {
+    snapshot = { ...snapshot, notice: { text, at } };
+    emit();
+  };
+
+  /** Writes history first and the state after it; a failed write still lets the phase change. */
+  const executeEffects = async (
+    effects: Parameters<EffectRunner>[0],
+    runEffects: EffectRunner,
+    at: number,
+  ): Promise<void> => {
+    pendingWrites += 1;
+    try {
+      const result = await runEffects(effects);
+      const { state } = snapshot;
+      if (
+        result.entryId !== undefined &&
+        state.phase === 'done' &&
+        state.doneEntryId !== null &&
+        state.doneEntryId !== result.entryId
+      ) {
+        snapshot = { ...snapshot, state: { ...state, doneEntryId: result.entryId } };
+        emit();
+      }
+    } catch {
+      notify(SAVE_ERROR_TEXT, at);
+    } finally {
+      pendingWrites -= 1;
+      if (pendingWrites === 0) persist(snapshot.state);
+    }
+  };
+
+  const dispatch = (action: StoreAction): void => {
+    const now = clock();
+    const previous = snapshot.state;
+    if (!isRunAction(action)) {
+      const state = reduce(previous, action, now);
+      snapshot = { ...snapshot, state, now };
+      if (pendingWrites === 0) persist(state);
+      emit();
+      return;
+    }
+    const newId = deps?.newId ?? (() => crypto.randomUUID());
+    const { state, effects } = timerMachine(previous, action, now, newId);
+    const hasEffects = effects.addEntry !== undefined || effects.deleteEntryId !== undefined;
+    if (state === previous && !hasEffects) {
+      snapshot = { ...snapshot, now };
+      if (action.type !== 'tick') emit();
+      return;
+    }
+    snapshot = { ...snapshot, state, now };
+    const autoSaved = previous.phase === 'run' && state.phase === 'idle' && action.type !== 'abort';
+    if (autoSaved) snapshot = { ...snapshot, notice: { text: AUTO_SAVE_TEXT, at: now } };
+    else if (action.type === 'start') snapshot = { ...snapshot, notice: null };
+    if (hasEffects && deps) {
+      void executeEffects(effects, deps.runEffects, now);
+    } else if (pendingWrites === 0) {
+      persist(state);
+    }
+    emit();
+  };
 
   return {
     subscribe(listener) {
@@ -36,17 +132,13 @@ export function createStore(
       };
     },
     getSnapshot: () => snapshot,
-    dispatch(action) {
-      const now = clock();
-      const state = reduce(snapshot.state, action, now);
-      snapshot = { state, now };
-      persist(state);
-      emit();
-    },
+    dispatch,
     start() {
       if (timer !== undefined) return;
+      // Catch up right away: a session may have ended while the app was closed (§3).
+      dispatch({ type: 'tick' });
       timer = setInterval(() => {
-        snapshot = { state: snapshot.state, now: clock() };
+        dispatch({ type: 'tick' });
         emit();
       }, TICK_MS);
     },
@@ -57,11 +149,21 @@ export function createStore(
   };
 }
 
-/** App-wide store backed by localStorage. `Date.now()` is fine here, outside the domain. */
+/** App-wide store backed by localStorage and IndexedDB. `Date.now()` is fine here, outside the domain. */
+let dbPromise: ReturnType<typeof openEntriesDb> | undefined;
+function getDb(): ReturnType<typeof openEntriesDb> {
+  dbPromise ??= openEntriesDb().catch((error: unknown) => {
+    dbPromise = undefined;
+    throw error;
+  });
+  return dbPromise;
+}
+
 export const store: Store = createStore(
   loadState(),
   () => Date.now(),
   (s) => {
     saveState(s);
   },
+  { runEffects: createEffectRunner(getDb), newId: () => crypto.randomUUID() },
 );
