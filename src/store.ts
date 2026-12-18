@@ -122,6 +122,7 @@ export function createStore(
             snapshot = { ...snapshot, state: reduce(snapshot.state, action, now) };
             if (pendingWrites === 0) persist(snapshot.state);
             emit();
+            historyListeners.forEach((l) => l());
           });
         return;
       }
