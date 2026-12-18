@@ -22,6 +22,8 @@ export function reminderTooltip(remEvery: number): string {
  * Times (ms epoch) of the bowl sounds of the running session (spec §10).
  * A bowl rings at every multiple of the interval in worked time (pauses do not count, so a pause
  * shifts the times), unless fewer than 2 min of the session are left. While paused nothing is planned.
+ * Bowls are scheduled ahead (§17.2), so a late bowl is not needed; `LATE_SOUND_MS` (2 s) is therefore
+ * stricter than the 60 s window in §10 and avoids a bowl ringing long after its time.
  * Bowls that are already past are included; `audioPlan` drops them (a bowl that was due before a
  * pause always lies in the past after the shift, so it never rings twice).
  */

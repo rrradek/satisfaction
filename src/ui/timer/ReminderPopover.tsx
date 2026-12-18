@@ -9,7 +9,7 @@ interface ReminderPopoverProps {
   remEvery: number;
   onChange: (minutes: number) => void;
   onPreview: () => void;
-  /** Closes on a click outside `anchor` (the wrapper of the bell and the popover) and on Esc. */
+  /** Closes on a click outside the wrapper of the bell and the popover (its parent element) and on Esc. */
   onClose: () => void;
 }
 
