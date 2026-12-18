@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { colorOn, formatClock, formatCountdown } from '../../domain/format';
 import {
   END_TIME_ERROR_TOO_LONG,
@@ -12,6 +12,8 @@ import { NOTICE_VISIBLE_MS, type Snapshot, type Store } from '../../store';
 import { Actions } from './Actions';
 import { Dial } from './Dial';
 import { Header } from './Header';
+import { ProjectMenu } from './ProjectMenu';
+import { ProjectPill } from './ProjectPill';
 import { RangeField, RunRange, StatusRange } from './RangeField';
 import { TimeRow } from './TimeRow';
 import { asSpaceTarget, isSpaceBlocked } from './spaceKey';
@@ -46,6 +48,8 @@ export function TimerScreen({ snapshot, store, onUserGesture }: TimerScreenProps
   const [error, setError] = useState<ErrorLine | null>(null);
   const [abortArmedAt, setAbortArmedAt] = useState<number | null>(null);
   const mainRef = useRef<HTMLButtonElement>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
 
   const lockExpired = state.endLock !== null && state.endLock - now < 60 * MS_PER_SECOND;
   useEffect(() => {
@@ -168,6 +172,25 @@ export function TimerScreen({ snapshot, store, onUserGesture }: TimerScreenProps
         }}
       />
       <h1 className="timer-title">{title}</h1>
+      {phase !== 'break' ? (
+        <div className="project-wrap">
+          <ProjectPill
+            project={project}
+            active={phase === 'idle'}
+            open={menuOpen}
+            onToggle={() => setMenuOpen((open) => !open)}
+          />
+          {menuOpen && phase === 'idle' ? (
+            <ProjectMenu
+              projects={state.projects}
+              selectedId={project.id}
+              store={store}
+              newId={() => crypto.randomUUID()}
+              onClose={closeMenu}
+            />
+          ) : null}
+        </div>
+      ) : null}
       {phase === 'idle' ? (
         <input
           className="intent"
