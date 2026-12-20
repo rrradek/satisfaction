@@ -1,17 +1,19 @@
 import { useState } from 'react';
-import { shiftAnchor, startOfDay } from '../../domain/calendarRange';
+import { addDays, shiftAnchor, startOfDay, viewRange } from '../../domain/calendarRange';
 import { formatCountdown } from '../../domain/format';
 import { breakView } from '../../domain/phaseText';
 import type { CalView } from '../../domain/state';
 import { remainingMs } from '../../domain/timerMachine';
 import type { Snapshot, Store } from '../../store';
+import { TimeGrid } from './TimeGrid';
 import { TopBar, type LiveIndicator } from './TopBar';
+import { useRangeEntries } from './useRangeEntries';
 
 const BREAK_DOT_COLOR = '#b4b4b9';
 
 interface CalendarScreenProps {
   snapshot: Snapshot;
-  store: Pick<Store, 'dispatch'>;
+  store: Pick<Store, 'dispatch' | 'subscribeHistory'>;
   onBack: () => void;
 }
 
@@ -28,7 +30,11 @@ export function CalendarScreen({ snapshot, store, onBack }: CalendarScreenProps)
     live = { color: BREAK_DOT_COLOR, time: breakView(state, now).time };
   }
 
-  const setView = (calView: CalView): void => store.dispatch({ type: 'patch', patch: { calView } });
+  const range = viewRange(state.calView, anchor);
+  const entries = useRangeEntries(store, range.from.getTime(), addDays(range.to, 1).getTime());
+  const todayStart = startOfDay(new Date(now)).getTime();
+
+  const setView =(calView: CalView): void => store.dispatch({ type: 'patch', patch: { calView } });
 
   return (
     <div className="calendar">
@@ -43,6 +49,15 @@ export function CalendarScreen({ snapshot, store, onBack }: CalendarScreenProps)
         onNext={() => setAnchor(shiftAnchor(state.calView, anchor, 1))}
         onAdd={() => undefined}
       />
+      {state.calView !== 'month' && (
+        <TimeGrid
+          view={state.calView}
+          anchor={anchor}
+          entries={entries}
+          projects={state.projects}
+          todayStart={todayStart}
+        />
+      )}
     </div>
   );
 }
