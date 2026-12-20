@@ -1,6 +1,6 @@
 # Spec: Satisfaction — MVP (V1)
 
-Status: **zakres potwierdzony, decyzje Q1–Q6 rozstrzygnięte (§23)** · 2026-12-08
+Status: **zakres potwierdzony, decyzje Q1–Q8 rozstrzygnięte (§23)** · 2026-12-08
 
 Jedyna specyfikacja aplikacji. Sekcje 3–13 opisują timer. Ich źródłem jest istniejąca, działająca wersja z artefaktu „Pomodoro Focus”, z wpisanymi zmianami dla Satisfaction (oznaczone **[nowe]** albo **[zmiana]**). Teksty interfejsu w cudzysłowach są obowiązujące co do znaku. Kod, nazwy zmiennych i komentarze po angielsku.
 
@@ -187,7 +187,7 @@ Jedyna specyfikacja aplikacji. Sekcje 3–13 opisują timer. Ich źródłem jest
 - Pole zakresu: przez pierwszą minutę „Koniec o HH:MM”, potem „Plan N min · +mm:ss ponad plan”. Tytuł okna: „✓ Sesja zakończona”, potem „✓ +mm:ss ponad plan”.
 - Ekran czeka bez limitu czasu, nic nie dzieje się automatycznie.
 - Akcje:
-  - główny przycisk: „Przerwa 5 min” (biały przycisk z tekstem w kolorze projektu) przechodzi do fazy `break`;
+  - główny przycisk: „Przerwa 5 min” (przycisk w kolorze-on z §4, tekst w kolorze projektu) przechodzi do fazy `break`;
   - „+5 min skupienia”: **[zmiana]** usuwa wpis tej sesji z historii, dolicza czas ponad plan + 5 min i wraca do `run` z końcem za 5 min od teraz. Sesja zapisze się raz, przy ostatecznym końcu, z całym czasem;
   - „Pomiń przerwę” przechodzi do `idle`.
 - Czas ponad plan nie wlicza się do zapisu, jeśli użytkownik przejdzie do przerwy albo ją pominie (liczy się tylko przy „+5 min skupienia”).
@@ -535,3 +535,4 @@ export function finishRun(state: AppState, now: number): { state: AppState; entr
 | Q5 | Pauza przez noc dawała wpis dłuższy niż 12 h | Pauza najwyżej 60 min, potem sesja zapisuje się sama z końcem w chwili pauzy i wraca do `idle` (§9, §14.2) |
 | Q6 | Ręczny wpis w fazie `done` mógł nachodzić na sesję po „+5 min skupienia” | W `done` zakres od `runStart` do „teraz” jest zajęty przy walidacji (§15.4) |
 | Q7 | Wygląd timera: kopia artefaktu „Pomodoro Focus” czy własny styl (2026-12-10) | Wersja v2 „natywny instrument” z makiety D1 (#16): karta tarczy, przyciski-prostokąty, przycisk wyboru projektu, czas w SF Rounded, indygo `#4f46e5` zamiast `#3a6ee8` (§4, §5, §8) |
+| Q8 | Czytelność bloków kalendarza z makiety D3 (2026-12-20) | Wariant A (#29). Przerwy w rzeczywistej wysokości, bez minimum 18 px. Próg luminancji dla ciemnego tekstu 100 zamiast 165, także w timerze. Czas pracy ukryty w kolumnach węższych niż 100 px (§4, §15.2) |
