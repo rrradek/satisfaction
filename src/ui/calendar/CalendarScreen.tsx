@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { aggregate } from '../../domain/aggregate';
+import { liveSpan } from '../../domain/calendarLayout';
 import { addDays, shiftAnchor, startOfDay, viewRange } from '../../domain/calendarRange';
 import { formatCountdown } from '../../domain/format';
 import { breakView } from '../../domain/phaseText';
@@ -65,6 +66,9 @@ export function CalendarScreen({ snapshot, store, onBack }: CalendarScreenProps)
             entries={entries}
             projects={state.projects}
             todayStart={todayStart}
+            now={now}
+            live={liveSpan(state, now)}
+            onOpenTimer={onBack}
           />
         )}
         <Summary totals={totals} />

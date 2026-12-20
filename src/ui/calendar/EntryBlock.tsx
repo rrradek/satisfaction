@@ -5,6 +5,8 @@ import { colorOn, formatTimeOfDay, formatWorkDuration } from '../../domain/forma
 interface EntryBlockProps {
   block: Block;
   columnWidth: number;
+  /** Set for the running session or break: the block opens the timer instead of an editor (§15.2). */
+  onOpen?: () => void;
 }
 
 function intentOf(block: Block): string {
@@ -20,7 +22,7 @@ function blockLabel(block: Block): string {
 }
 
 /** One session or break block of the grid (§15.2). */
-export function EntryBlock({ block, columnWidth }: EntryBlockProps) {
+export function EntryBlock({ block, columnWidth, onOpen }: EntryBlockProps) {
   const isBreak = block.entry.kind === 'break';
   const { lines, duration } = blockVisibility(block.entry.kind, block.height, columnWidth);
   const style: CSSProperties = { top: block.top, height: block.height };
@@ -32,10 +34,22 @@ export function EntryBlock({ block, columnWidth }: EntryBlockProps) {
 
   return (
     <div
-      className={isBreak ? 'cal-block cal-block-break' : 'cal-block'}
+      className={`${isBreak ? 'cal-block cal-block-break' : 'cal-block'}${onOpen ? ' cal-block-live' : ''}`}
       style={style}
-      role="group"
+      role={onOpen ? 'button' : 'group'}
+      tabIndex={onOpen ? 0 : undefined}
       aria-label={blockLabel(block)}
+      onClick={onOpen}
+      onKeyDown={
+        onOpen
+          ? (event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                onOpen();
+              }
+            }
+          : undefined
+      }
     >
       {isBreak ? (
         lines > 0 && (
