@@ -69,6 +69,25 @@ describe('buildEntry', () => {
     const e = buildEntry(fields('10:00', '10:30'), projects, NOW, 'e', old);
     expect(e).toMatchObject({ start, end: at(10, 30), pausedMs: 0 });
   });
+  it('moves an entry to another day on a date-only edit', () => {
+    const old = stored('e', at(10), at(10, 25));
+    for (const [date, day] of [
+      ['2026-06-14', 14],
+      ['2026-06-16', 16],
+    ] as const) {
+      const e = buildEntry(fields('10:00', '10:25', { date }), projects, NOW, 'e', old);
+      if (!e) throw new Error('unparsable');
+      expect(e).toMatchObject({ start: at(10, 0, day), end: at(10, 25, day) });
+      const ctx = { entries: [old], state: createDefaultState(), now: at(15, 0, 20) };
+      expect(validateEntry(e, ctx)).toBeNull();
+    }
+  });
+  it('wraps the end to the next day when the start moves past it', () => {
+    const old = stored('e', at(10), at(10, 25));
+    const e = buildEntry(fields('10:30', '10:25'), projects, NOW, 'e', old);
+    if (!e) throw new Error('unparsable');
+    expect(e).toMatchObject({ start: at(10, 30), end: at(10, 25, 16), pausedMs: 0 });
+  });
   it('does not overlap an adjacent entry sharing the exact boundary', () => {
     const boundary = at(10, 25) + 13_000;
     const brk = { ...stored('b', at(10, 20) + 13_000, boundary), kind: 'break' as const };

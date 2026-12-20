@@ -92,13 +92,12 @@ export function buildEntry(
   const range = resolveRange(fields);
   if (!range) return null;
   const kind = existing ? existing.kind : fields.kind;
-  // Timer entries have ms precision but the form only has HH:MM: compare against the
-  // formatted values and keep the exact timestamps of fields the user did not touch.
-  const startUnchanged =
-    !!existing &&
-    fields.date === formatDateField(existing.start) &&
-    fields.start === formatTimeOfDay(existing.start);
-  const endUnchanged = !!existing && fields.end === formatTimeOfDay(existing.end);
+  // Timer entries have ms precision but the form only has HH:MM: keep the exact timestamp
+  // when it falls in the same minute as the resolved value (same day and time).
+  const sameMinute = (exact: number, resolved: number): boolean =>
+    Math.floor(exact / MS_PER_MINUTE) * MS_PER_MINUTE === resolved;
+  const startUnchanged = !!existing && sameMinute(existing.start, range.start);
+  const endUnchanged = !!existing && sameMinute(existing.end, range.end);
   const start = startUnchanged ? existing.start : range.start;
   const end = endUnchanged ? existing.end : range.end;
   const rangeChanged = !existing || !startUnchanged || !endUnchanged;
