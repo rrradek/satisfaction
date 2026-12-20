@@ -55,6 +55,28 @@ describe('buildEntry', () => {
     expect(buildEntry(fields('10:00', '11:00'), projects, NOW, 'e', old)?.pausedMs).toBe(5000);
     expect(buildEntry(fields('10:00', '11:05'), projects, NOW, 'e', old)?.pausedMs).toBe(0);
   });
+  it('keeps exact timestamps and pausedMs on an intent-only edit of a timer entry', () => {
+    const start = at(10) + 13_000;
+    const end = at(10, 25) + 13_000;
+    const old = { ...stored('e', start, end), pausedMs: 7000 };
+    const e = buildEntry(fields('10:00', '10:25', { intent: 'new' }), projects, NOW, 'e', old);
+    expect(e).toMatchObject({ start, end, pausedMs: 7000, intent: 'new' });
+  });
+  it('keeps the untouched field exact and resets pausedMs when one field changes', () => {
+    const start = at(10) + 13_000;
+    const end = at(10, 25) + 13_000;
+    const old = { ...stored('e', start, end), pausedMs: 7000 };
+    const e = buildEntry(fields('10:00', '10:30'), projects, NOW, 'e', old);
+    expect(e).toMatchObject({ start, end: at(10, 30), pausedMs: 0 });
+  });
+  it('does not overlap an adjacent entry sharing the exact boundary', () => {
+    const boundary = at(10, 25) + 13_000;
+    const brk = { ...stored('b', at(10, 20) + 13_000, boundary), kind: 'break' as const };
+    const old = stored('e', boundary, at(10, 50) + 13_000);
+    const e = buildEntry(fields('10:25', '10:50', { intent: 'x' }), projects, NOW, 'e', old);
+    if (!e) throw new Error('unparsable');
+    expect(validateEntry(e, { entries: [brk, old], state: createDefaultState(), now: NOW })).toBeNull();
+  });
   it('returns null for unparsable times', () => {
     expect(buildEntry(fields('', '10:00'), projects, NOW, 'x')).toBeNull();
   });

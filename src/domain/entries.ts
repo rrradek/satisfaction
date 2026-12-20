@@ -92,7 +92,16 @@ export function buildEntry(
   const range = resolveRange(fields);
   if (!range) return null;
   const kind = existing ? existing.kind : fields.kind;
-  const rangeChanged = !existing || existing.start !== range.start || existing.end !== range.end;
+  // Timer entries have ms precision but the form only has HH:MM: compare against the
+  // formatted values and keep the exact timestamps of fields the user did not touch.
+  const startUnchanged =
+    !!existing &&
+    fields.date === formatDateField(existing.start) &&
+    fields.start === formatTimeOfDay(existing.start);
+  const endUnchanged = !!existing && fields.end === formatTimeOfDay(existing.end);
+  const start = startUnchanged ? existing.start : range.start;
+  const end = endUnchanged ? existing.end : range.end;
+  const rangeChanged = !existing || !startUnchanged || !endUnchanged;
   const pausedMs = kind === 'break' || rangeChanged ? 0 : existing.pausedMs;
   let projectId: string | null = null;
   let projectName = '';
@@ -115,8 +124,8 @@ export function buildEntry(
   return {
     id,
     kind,
-    start: range.start,
-    end: range.end,
+    start,
+    end,
     pausedMs,
     projectId,
     projectName,
