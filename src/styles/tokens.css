@@ -15,7 +15,7 @@
   --color-break-surface: #525256;
   --color-break-border: #626267;
 
-  /* Text on light project colors (luminance > 165) */
+  /* Text on light project colors (luminance > 100) */
   --color-on-light: #1d1d1f;
 
   /* Misc */

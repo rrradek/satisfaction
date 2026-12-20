@@ -173,8 +173,8 @@ export function luminance(hex: string): number {
 
 /**
  * Color for text and controls drawn on a project color (§4, „kolor-on”):
- * dark `#1d1d1f` on bright colors (luminance > 165), white otherwise.
+ * dark `#1d1d1f` on bright colors (luminance > 100), white otherwise.
  */
 export function colorOn(hex: string): '#1d1d1f' | '#ffffff' {
-  return luminance(hex) > 165 ? '#1d1d1f' : '#ffffff';
+  return luminance(hex) > 100 ? '#1d1d1f' : '#ffffff';
 }

@@ -169,7 +169,6 @@
   height: 54px;
   border: 0;
   border-radius: 14px;
-  color: #fff;
   font-size: 17px;
   font-weight: 600;
 }
@@ -234,6 +233,7 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
+  align-content: center;
   gap: 6px;
   max-width: 180px;
   padding: 8px 12px;
@@ -316,7 +316,7 @@
   flex: none;
   width: 12px;
   height: 12px;
-  border-radius: 50%;
+  border-radius: 3px;
 }
 
 .project-menu {
@@ -487,7 +487,7 @@
 /* Done phase (spec §4, §11): colors come from --color-text etc. set on .timer */
 .timer-done .card,
 .timer-done .range {
-  background: rgba(0, 0, 0, 0.14);
+  background: var(--color-done-panel);
   box-shadow: none;
 }
 
@@ -501,10 +501,6 @@
   background: none;
   color: var(--color-on);
   opacity: 0.8;
-}
-
-.cta-done {
-  background: #fff;
 }
 
 .timer-done .dial-static {

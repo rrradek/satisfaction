@@ -38,7 +38,7 @@ Taski designu (D1–D3) kończą się makietą w `docs/design/` zatwierdzoną pr
 **Acceptance criteria:**
 - [ ] Odmiana poprawna dla 1, 2–4, 5, 12–14, 22, 112
 - [ ] Etykiety czasu: 0 s → „1 min”, 3900 s → „1 h 05 min”, 18 h 40 min poprawnie
-- [ ] Kolor-on: `#e3b500` → `#1d1d1f`, `#3a6ee8` → biały
+- [ ] Kolor-on (próg luminancji 100): `#4f46e5` → biały, pozostałe 7 kolorów palety → `#1d1d1f`
 
 **Verification:**
 - [ ] `npx vitest run src/domain/format`
@@ -209,7 +209,7 @@ Taski designu (D1–D3) kończą się makietą w `docs/design/` zatwierdzoną pr
 
 **Acceptance criteria:**
 - [ ] Wszystkie teksty pigułek i tytułów okna zmieniają się zgodnie z §11–§12 (w tym po 1 min w `done`)
-- [ ] Jasny kolor projektu (żółty) daje ciemny tekst w `done`
+- [ ] Każdy kolor projektu poza indygo daje ciemny tekst w `done` (§4)
 - [ ] Wpisy `focus`/`break` zgadzają się z tabelą §14.2 po przejściu całej pętli
 
 **Verification:**
@@ -370,7 +370,7 @@ Taski designu (D1–D3) kończą się makietą w `docs/design/` zatwierdzoną pr
 
 ### Task D3: Design kalendarza
 
-**Description:** Makieta ekranu kalendarza na tokenach z D1, z układem wzorowanym na zrzucie z Session (§2.3): pasek górny, widok tygodnia, dnia i miesiąca, blok sesji w różnych wysokościach (pełny, ucięty, minimalny 18 px), blok przerwy, trwająca sesja (pełna + paskowana) i przerwa, linia „teraz”, panel podsumowania (z prawej i nad siatką < 900 px, pusty stan, przyciski kopii), przewijanie poziome < 720 px. Do tego `EntryDialog` (nowy wpis, edycja sesji, edycja przerwy, komunikat walidacji, potwierdzenie usunięcia) i okno potwierdzenia importu. Dane w makiecie realistyczne (kilka projektów, wpis przez północ).
+**Description:** Makieta ekranu kalendarza na tokenach z D1, z układem wzorowanym na zrzucie z Session (§2.3): pasek górny, widok tygodnia, dnia i miesiąca, blok sesji w różnych wysokościach (pełny, ucięty, minimalny 18 px), blok przerwy (rzeczywista wysokość, bez minimum 18 px), trwająca sesja (pełna + paskowana) i przerwa, linia „teraz”, panel podsumowania (z prawej i nad siatką < 900 px, pusty stan, przyciski kopii), przewijanie poziome < 720 px. Do tego `EntryDialog` (nowy wpis, edycja sesji, edycja przerwy, komunikat walidacji, potwierdzenie usunięcia) i okno potwierdzenia importu. Dane w makiecie realistyczne (kilka projektów, wpis przez północ).
 
 Wzór: `docs/design/ref/session kalendarz.jpg`. Zrzut pokazuje tylko kolumnę dnia: bloki (godzina, intencja, projekt, czas w rogu), przerwy, czerwoną linię „teraz” z etykietą i paskowaną trwającą sesję. Pasek górny, tydzień, miesiąc, podsumowanie i okna dialogowe trzeba zaprojektować bez wzoru, w tym samym języku. Różnice względem zrzutu rozstrzyga spec: ciemny motyw (§2.3), etykiety „33 min” ze spacją (§15.2), „+” w pasku górnym (§15.1), a nie pływający przycisk.
 
@@ -413,12 +413,13 @@ Wzór: `docs/design/ref/session kalendarz.jpg`. Zrzut pokazuje tylko kolumnę dn
 
 ### Task 16: Układ bloków i siatka dnia/tygodnia
 
-**Description:** `domain/calendarLayout.ts`: wpisy → bloki per kolumna dnia (dzielenie przez północ, `top/height` w px przy 48/64 px na godzinę, min. 18 px, odstęp 2 px). `TimeGrid` (oś 00–24, linie godzin, nagłówki „pon 8”, wyróżnienie dziś, przewijanie poziome < 720 px) i `EntryBlock` (sesja: godzina, intencja/„Skupienie”, projekt, czas w rogu, chowanie linii od dołu; przerwa: „Przerwa” + długość). Ładowanie zakresu z `entriesDb` i odświeżenie po każdym zapisie wpisu.
+**Description:** `domain/calendarLayout.ts`: wpisy → bloki per kolumna dnia (dzielenie przez północ, `top/height` w px przy 48/64 px na godzinę, sesja min. 18 px, przerwa w rzeczywistej wysokości, najmniej 2 px, odstęp 2 px). `TimeGrid` (oś 00–24, linie godzin, nagłówki „pon 8”, wyróżnienie dziś, przewijanie poziome < 720 px) i `EntryBlock` (sesja: godzina, intencja/„Skupienie”, projekt, czas w rogu, chowanie linii od dołu; przerwa: „Przerwa” + długość, bez tekstu poniżej 18 px; w kolumnie < 100 px czas i długość ukryte; ukryty tekst zostaje w etykiecie dla czytników ekranu). Ładowanie zakresu z `entriesDb` i odświeżenie po każdym zapisie wpisu.
 
 **Acceptance criteria:**
-- [ ] Testy układu: wpis przez północ w dwóch kolumnach, min. wysokość, odstęp
+- [ ] Testy układu: wpis przez północ w dwóch kolumnach, min. wysokość sesji 18 px, krótka przerwa w rzeczywistej wysokości nie nachodzi na następną sesję, odstęp
+- [ ] W kolumnie węższej niż 100 px blok nie pokazuje czasu pracy ani długości przerwy
 - [ ] Zakończona sesja pojawia się w kalendarzu ≤ 1 s, we właściwym miejscu i kolorze (kryterium §22 nr 2)
-- [ ] Kolor tekstu bloku wg luminancji
+- [ ] Kolor tekstu bloku wg luminancji (próg 100, §4)
 
 **Verification:**
 - [ ] `npx vitest run src/domain/calendarLayout`

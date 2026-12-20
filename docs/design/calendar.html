@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Satisfaction · calendar design (D3)</title>
+<!--
+  Reference mockup of the calendar screen, variant A (issue #29), in the language of the timer design v2.
+  The binding description is the spec (docs/specs/satisfaction-mvp.md §15–§16); this page shows it.
+  Works offline: no fonts, scripts or images from the network.
+  Markup is in the <template> elements, sample data and computed styles in the script; a small renderer at the end
+  fills {{holes}}, <sc-if> and <sc-for>. Values are illustrative: week 7–13 December 2026, now = Friday 16:20.
+-->
+<style>
+:root{color-scheme:dark}
+body{margin:0;background:#1c1c1e;color:#f2f2f3;font:15px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.page{padding:32px 40px 64px}
+.page>h1{font-size:28px;font-weight:600;margin:0 0 6px}
+.page>p{margin:0 0 8px;color:#a1a1a7;max-width:900px}
+.page h2{font-size:20px;font-weight:600;margin:40px 0 16px}
+.frames{display:flex;flex-direction:column;gap:40px;align-items:flex-start}
+.frames figure{margin:0}
+.frames figcaption{font-size:13px;color:#a1a1a7;margin-bottom:8px}
+.frames .cal{border-radius:10px;box-shadow:0 0 0 1px #3a3a3e}
+.cal{font:14px/1.3 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.cal *{box-sizing:border-box}
+.cal button{font:inherit;color:inherit;border:0;cursor:pointer;margin:0}
+.tb{height:44px;min-width:44px;padding:0 14px;border-radius:10px;background:rgba(255,255,255,.08);font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+.seg{display:flex;padding:4px;gap:2px;border-radius:10px;background:rgba(0,0,0,.28)}
+.seg button{height:36px;padding:0 14px;border-radius:7px;background:none;color:#a1a1a7;font-weight:500}
+.seg button.on{background:#4a4a4e;color:#f2f2f3;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.blk{position:absolute;left:3px;right:3px;display:flex;flex-direction:column;overflow:hidden;text-align:left;padding:3px 7px;border-radius:6px}
+.blk .t{font-size:11.5px;font-weight:600;line-height:14px;opacity:.85;font-variant-numeric:tabular-nums;white-space:nowrap}
+.blk .i{font-size:13px;font-weight:700;line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}
+.blk .r{display:flex;align-items:baseline;gap:6px;min-width:0}
+.blk .p{font-size:12px;font-weight:600;line-height:15px;opacity:.72;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+.blk .d{font-size:12px;font-weight:700;line-height:15px;margin-left:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
+.lnk{height:44px;padding:0 10px;background:none;color:#a1a1a7;font-weight:500;border-radius:8px}
+.dl{font:14px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.dl *{box-sizing:border-box}
+.dl button{font:inherit;color:inherit;border:0;margin:0;cursor:pointer}
+.fld{height:44px;border-radius:8px;background:#2b2b2e;box-shadow:inset 0 0 0 1px #5a5a5f;display:flex;align-items:center;padding:0 12px;font-variant-numeric:tabular-nums;min-width:0}
+.lab{font-size:13px;font-weight:600;color:#a1a1a7}
+.sq{flex:none;width:10px;height:10px;border-radius:3px}
+.btn{height:44px;padding:0 16px;border-radius:10px;background:rgba(255,255,255,.08);font-weight:500;white-space:nowrap}
+/* block sheet: the same blocks outside the time grid */
+.bk{font-size:14px;line-height:1.3;border-radius:10px}
+.bk *{box-sizing:border-box}
+.bk .blk{position:relative;left:0;right:0;width:100%;border:0;font:inherit}
+</style>
+</head>
+<body>
+<main class="page">
+  <h1>Calendar · variant A</h1>
+  <p>Reference for issue #29. The spec (§15–§16) is binding; this page shows the three views, the narrow layouts, the blocks and the dialogs. Each frame has a fixed window size.</p>
+  <section><h2>Views (§15.1–§15.3)</h2><div class="frames" id="views"></div></section>
+  <section><h2>Narrow windows (§15.2)</h2><div class="frames" id="narrow"></div></section>
+  <section><h2>Blocks: heights × palette (§15.2, 48 px per hour)</h2><div id="blocks"></div></section>
+  <section><h2>Dialogs (§15.4, §16)</h2><div id="dialogs"></div></section>
+</main>
+
+<template id="t-calendar">
+<div class="cal" style="{{rootStyle}}">
+<header style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid rgba(255,255,255,.07);flex:none">
+  <button class="tb">← Timer<span style="display:inline-flex;align-items:center;gap:6px;color:#a1a1a7;font-variant-numeric:tabular-nums;font-weight:600"><span style="{{runDot}}"></span>{{runTime}}</span></button>
+  <div class="seg" role="group" aria-label="Widok">
+    <button class="{{segDay}}">Dzień</button><button class="{{segWeek}}">Tydzień</button><button class="{{segMonth}}">Miesiąc</button>
+  </div>
+  <div style="display:flex;gap:6px">
+    <button class="tb" aria-label="Poprzedni okres" style="padding:0;font-size:20px">‹</button>
+    <button class="tb">Dziś</button>
+    <button class="tb" aria-label="Następny okres" style="padding:0;font-size:20px">›</button>
+  </div>
+  <div style="flex:1;min-width:160px;font-size:20px;font-weight:600;letter-spacing:-.01em;white-space:nowrap">{{rangeLabel}}</div>
+  <button class="tb" aria-label="Nowy wpis" style="{{plusStyle}}">+</button>
+</header>
+<div style="{{bodyStyle}}">
+  <aside style="{{sumStyle}}">
+      <sc-if value="{{hasData}}">
+        <div style="font-size:15px;font-weight:600">{{totalText}}</div>
+        <div style="{{listStyle}}">
+          <sc-for list="{{rows}}" as="r">
+            <div style="display:flex;flex-direction:column;gap:6px">
+              <div style="display:flex;align-items:center;gap:8px;font-size:14px"><span style="{{r.dot}}"></span><span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{r.name}}</span><span style="font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap">{{r.t}}</span></div>
+              <div style="height:4px;border-radius:2px;background:rgba(255,255,255,.06)"><div style="{{r.bar}}"></div></div>
+            </div>
+          </sc-for>
+        </div>
+        <div style="font-size:13px;color:#a1a1a7">{{breakText}}</div>
+      </sc-if>
+      <sc-if value="{{noData}}"><p style="margin:0;color:#a1a1a7">Brak sesji w tym okresie</p></sc-if>
+      <div style="{{backupStyle}}">
+        <button class="lnk">Eksportuj kopię</button><button class="lnk">Importuj kopię</button>
+      </div>
+  </aside>
+  <sc-if value="{{isGrid}}">
+  <div style="flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;overflow-x:auto;overflow-y:hidden;order:1">
+    <div style="{{innerStyle}}">
+      <div style="display:flex;flex:none;border-bottom:1px solid rgba(255,255,255,.07)">
+        <div style="width:56px;flex:none"></div>
+        <sc-for list="{{cols}}" as="c">
+          <div style="flex:1 1 0;min-width:72px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 4px 8px">
+            <span style="{{c.headStyle}}">{{c.dn}} {{c.num}}</span>
+          </div>
+        </sc-for>
+      </div>
+      <div style="flex:1;min-height:0;overflow:hidden;display:flex">
+        <div style="{{axisStyle}}">
+          <sc-for list="{{hours}}" as="h"><span style="{{h.style}}">{{h.label}}</span></sc-for>
+          <sc-if value="{{showNow}}"><span style="{{nowLabel}}">{{nowText}}</span></sc-if>
+        </div>
+        <sc-for list="{{cols}}" as="c">
+          <div style="{{c.style}}">
+            <sc-for list="{{c.blocks}}" as="b">
+              <sc-if value="{{b.stripe}}"><span aria-hidden="true" style="{{b.style}}"></span></sc-if>
+              <sc-if value="{{b.box}}">
+                <button class="blk" aria-label="{{b.aria}}" style="{{b.style}}">
+                  <sc-if value="{{b.aFull}}"><span class="t">{{b.time}}</span><span class="r"><span class="i">{{b.title}}</span></span><span class="r" style="margin-top:auto"><span class="p">{{b.proj}}</span><sc-if value="{{b.showDur}}"><span class="d">{{b.dur}}</span></sc-if></span></sc-if>
+                  <sc-if value="{{b.aMid}}"><span class="t">{{b.time}}</span><span class="r"><span class="i">{{b.title}}</span><sc-if value="{{b.showDur}}"><span class="d">{{b.dur}}</span></sc-if></span></sc-if>
+                  <sc-if value="{{b.aOne}}"><span class="r"><span class="t">{{b.time}}</span><span class="i">{{b.title}}</span><sc-if value="{{b.showDur}}"><span class="d">{{b.dur}}</span></sc-if></span></sc-if>
+                </button>
+              </sc-if>
+            </sc-for>
+            <sc-if value="{{c.today}}"><span aria-hidden="true" style="{{nowLine}}"><span style="position:absolute;left:-4px;top:-3px;width:8px;height:8px;border-radius:50%;background:#e5484d"></span></span></sc-if>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+  </div>
+  </sc-if>
+  <sc-if value="{{isMonth}}">
+  <div style="flex:1;min-width:0;min-height:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:auto repeat(5,minmax(0,1fr));gap:{{monthGap}};order:1">
+    <sc-for list="{{dows}}" as="w"><span style="font-size:12px;font-weight:600;color:#a1a1a7;padding:0 8px 6px">{{w}}</span></sc-for>
+    <sc-for list="{{cells}}" as="c">
+      <button aria-label="{{c.aria}}" style="{{c.style}}">
+        <span style="{{c.numStyle}}">{{c.num}}</span>
+        <span style="flex:1"></span>
+        <span style="{{c.sumStyle}}">{{c.sum}}</span>
+        <span style="{{c.barStyle}}"><sc-for list="{{c.segs}}" as="g"><span style="{{g.style}}"></span></sc-for></span>
+      </button>
+    </sc-for>
+  </div>
+  </sc-if>
+</div>
+</div>
+</template>
+
+<template id="t-blocks">
+<div class="bk" style="{{rootStyle}}">
+  <span></span>
+  <sc-for list="{{heads}}" as="h"><span style="font-size:12px;font-weight:600;color:#a1a1a7">{{h}}</span></sc-for>
+  <sc-for list="{{rows}}" as="row">
+    <span style="font-size:13px;color:#a1a1a7;align-self:start;padding-top:2px">{{row.name}}</span>
+    <sc-for list="{{row.cells}}" as="b">
+      <div style="{{b.wrap}}">
+        <sc-if value="{{b.box}}">
+          <button class="blk" style="{{b.style}}">
+            <sc-if value="{{b.aFull}}"><span class="t">{{b.time}}</span><span class="r"><span class="i">{{b.title}}</span></span><span class="r" style="margin-top:auto"><span class="p">{{b.proj}}</span><sc-if value="{{b.showDur}}"><span class="d">{{b.dur}}</span></sc-if></span></sc-if>
+            <sc-if value="{{b.aMid}}"><span class="t">{{b.time}}</span><span class="r"><span class="i">{{b.title}}</span><sc-if value="{{b.showDur}}"><span class="d">{{b.dur}}</span></sc-if></span></sc-if>
+            <sc-if value="{{b.aOne}}"><span class="r"><span class="t">{{b.time}}</span><span class="i">{{b.title}}</span><sc-if value="{{b.showDur}}"><span class="d">{{b.dur}}</span></sc-if></span></sc-if>
+          </button>
+        </sc-if>
+      </div>
+    </sc-for>
+  </sc-for>
+</div>
+</template>
+
+<template id="t-dialogs">
+<div class="dl" style="{{rootStyle}}">
+  <sc-for list="{{dialogs}}" as="d">
+    <figure style="margin:0;display:flex;flex-direction:column;gap:10px;min-width:0">
+      <figcaption style="font-size:13px;color:#a1a1a7;min-height:36px"><b style="color:#f2f2f3;font-weight:600">{{d.capTitle}}</b> · {{d.cap}}</figcaption>
+      <div style="padding:28px 12px;border-radius:14px;background:rgba(0,0,0,.35);display:flex;justify-content:center">
+      <dialog open aria-label="{{d.title}}" style="{{dialogStyle}}">
+        <sc-if value="{{d.isImport}}">
+          <p style="margin:0 0 20px;font-size:15px;line-height:1.45">Import zastąpi wszystkie obecne dane (214 wpisów) kopią z 30.11.2026 (198 wpisów).</p>
+          <div style="display:flex;justify-content:flex-end;gap:8px"><button class="btn">Anuluj</button><button class="btn" style="background:#e5484d;color:#fff;font-weight:600">Zastąp dane</button></div>
+        </sc-if>
+        <sc-if value="{{d.isEntry}}">
+          <h2 style="margin:0 0 18px;font-size:17px;font-weight:600">{{d.title}}</h2>
+          <div style="{{formStyle}}">
+            <sc-if value="{{d.showKind}}">
+              <span class="lab" style="{{labStyle}}">Rodzaj</span>
+              <div style="display:flex;padding:4px;gap:2px;border-radius:10px;background:rgba(0,0,0,.28)">
+                <button style="{{d.segS}}">Sesja</button><button style="{{d.segB}}">Przerwa</button>
+              </div>
+            </sc-if>
+            <sc-if value="{{d.showProj}}">
+              <span class="lab" style="{{labStyle}}">Projekt</span>
+                <div style="position:relative">
+                  <button style="display:flex;align-items:center;gap:9px;height:44px;width:100%;padding:0 12px;border-radius:10px;background:#313134;box-shadow:inset 0 0 0 1px rgba(255,255,255,.07);font-weight:500;text-align:left">
+                    <span class="sq" style="{{d.projSq}}"></span><span style="flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{d.projName}}</span>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="opacity:.55"><path d="M8 9l4-4 4 4M8 15l4 4 4-4"></path></svg>
+                  </button>
+                  <sc-if value="{{d.menuOpen}}">
+                    <div style="position:absolute;left:0;right:0;top:50px;z-index:3;padding:5px;background:#3a3a3e;border:1px solid #545459;border-radius:12px;box-shadow:0 18px 40px rgba(0,0,0,.5)">
+                      <sc-for list="{{d.menu}}" as="m">
+                        <button style="{{m.row}}"><span style="width:16px;display:grid;place-items:center">{{m.check}}</span><span class="sq" style="{{m.sq}}"></span><span>{{m.name}}</span></button>
+                      </sc-for>
+                    </div>
+                  </sc-if>
+                </div>
+            </sc-if>
+            <sc-if value="{{d.showIntent}}">
+              <span class="lab" style="{{labStyle}}">Intencja</span>
+              <div class="fld" style="{{d.intentStyle}}">{{d.intentText}}</div>
+            </sc-if>
+            <span class="lab" style="{{labStyle}}">Data</span>
+            <div class="fld">{{d.date}}</div>
+              <span class="lab" style="{{labStyle}}">Start</span>
+              <div class="fld" style="width:96px">{{d.start}}</div>
+              <span class="lab" style="{{labStyle}}">Koniec</span>
+              <div style="display:flex;align-items:center;gap:10px"><div class="fld" style="{{d.endStyle}}">{{d.end}}</div><span style="font-size:13px;color:#a1a1a7">{{d.nextDay}}</span></div>
+          </div>
+          <sc-if value="{{d.hasErr}}">
+            <p style="display:flex;align-items:center;gap:7px;margin:14px 0 0;font-size:13px;font-weight:500;color:#ffb1b4">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5v5.5"></path><circle cx="12" cy="16.5" r="1" fill="currentColor" stroke="none"></circle></svg>{{d.err}}
+            </p>
+          </sc-if>
+            <div style="display:flex;gap:8px;margin-top:22px">
+              <sc-if value="{{d.showDelete}}"><button class="btn" style="{{d.delStyle}}">{{d.delText}}</button></sc-if>
+              <span style="flex:1"></span>
+              <button class="btn">Anuluj</button><button class="btn" style="{{d.saveStyle}}">Zapisz</button>
+            </div>
+        </sc-if>
+      </dialog>
+      </div>
+    </figure>
+  </sc-for>
+</div>
+</template>
+
+<script>
+(() => {
+/* calendar screen: view week|day|month, w × h = window, day 0–6 = Mon–Sun, sh = first visible hour */
+function calendar(props) {
+  const view = props.view ?? 'week';
+  const W = Number(props.w ?? 1400), H = Number(props.h ?? 1000);
+  const dayIdx = Number(props.day ?? 4), SH = Number(props.sh ?? 6);
+  const running = props.running ?? 'session';
+  const HH = view === 'day' ? 64 : 48, narrow = W < 900;
+  const P = { fd: ['Focus Doubler', '#4f46e5'], yt: ['Kanał YouTube', '#f2801f'], pod: ['Podcast', '#22b35e'], nl: ['Newsletter', '#e3b500'], www: ['Strona www', '#12a5b5'] };
+  const rgb = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+  const rgba = (h, o) => { const c = rgb(h); return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + o + ')'; };
+  const onOf = (h) => { const c = rgb(h); return (c[0] * 299 + c[1] * 587 + c[2] * 114) / 1000 > 100 ? '#1d1d1f' : '#ffffff'; };
+  const tm = (s) => { const a = s.split(':').map(Number); return a[0] * 60 + a[1]; };
+  const pad = (n) => String(n).padStart(2, '0');
+  const hhmm = (m) => { m = ((m % 1440) + 1440) % 1440; return pad(Math.floor(m / 60)) + ':' + pad(m % 60); };
+  const dur = (m) => { m = Math.max(1, Math.round(m)); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + pad(m % 60) + ' min'; };
+  const plural = (n) => n === 1 ? 'sesja' : (n % 10 >= 2 && n % 10 <= 4 && !(n % 100 >= 12 && n % 100 <= 14)) ? 'sesje' : 'sesji';
+  const RAW = [
+    [0, '9:05', '9:50', 'fd', 'Plan tygodnia'], [0, '9:50', '9:55'], [0, '9:55', '10:40', 'fd', 'Widok kalendarza – szkic'], [0, '10:40', '10:55'], [0, '10:55', '11:40', 'yt', 'Scenariusz odcinka 42'], [0, '13:10', '13:55', 'yt', 'Nagranie intro'], [0, '13:55', '14:00'], [0, '14:00', '14:45', 'nl', 'Newsletter #18'],
+    [1, '8:40', '9:25', 'pod', 'Montaż odcinka 7'], [1, '9:25', '9:30'], [1, '9:30', '10:15', 'pod', ''], [1, '11:00', '12:30', 'fd', 'Migracja na IndexedDB'], [1, '12:30', '13:20'], [1, '13:20', '13:35', 'yt', 'Miniatura'], [1, '15:00', '15:45', 'fd', 'Review PR #52'],
+    [2, '9:00', '9:45', 'fd', 'Testy fazy run'], [2, '9:45', '9:50'], [2, '9:50', '10:35', 'fd', 'Testy fazy run'], [2, '14:00', '14:25', 'www', 'Poprawki na stronie'], [2, '14:25', '14:30'], [2, '14:30', '14:55', 'www', 'Formularz kontaktowy'], [2, '23:10', '24:35', 'yt', 'Eksport i upload odcinka'],
+    [3, '10:00', '11:30', 'fd', ''], [3, '11:30', '11:35'], [3, '11:35', '12:20', 'yt', 'Scenariusz odcinka 43'], [3, '16:00', '16:30', 'nl', 'Newsletter #19 – szkic'],
+    [4, '8:50', '9:35', 'fd', 'Spec kalendarza'], [4, '9:35', '9:40'], [4, '9:40', '10:25', 'fd', 'Spec kalendarza'], [4, '10:25', '10:40'], [4, '10:40', '11:25', 'pod', 'Notatki do odcinka 8'], [4, '13:30', '14:15', 'yt', 'Nagranie odcinka 43'], [4, '14:15', '14:20'],
+    [5, '10:00', '11:05', 'yt', 'Montaż odcinka 43']
+  ];
+  const E = RAW.map((r) => ({ s: r[0] * 1440 + tm(r[1]), e: r[0] * 1440 + tm(r[2]), p: r[3] || null, intent: r[4] || '' }));
+  let NOW, runCol, runTime;
+  if (running === 'break') {
+    NOW = 4 * 1440 + tm('16:16');
+    E.push({ s: 4 * 1440 + tm('15:10'), e: 4 * 1440 + tm('15:55'), p: 'fd', intent: 'Makieta kalendarza D3' });
+    E.push({ s: 4 * 1440 + tm('15:55'), e: NOW, p: null, intent: '', run: true, plan: 4 * 1440 + tm('16:25') });
+    runCol = '#a1a1a7'; runTime = '09:00';
+  } else {
+    NOW = 4 * 1440 + tm('16:20');
+    E.push({ s: 4 * 1440 + tm('15:50'), e: NOW, p: 'fd', intent: 'Makieta kalendarza D3', run: true, plan: 4 * 1440 + tm('16:35') });
+    runCol = '#4f46e5'; runTime = '15:00';
+  }
+  E.sort((a, b) => a.s - b.s);
+  const px = (m) => m * HH / 60;
+  const DN = ['pon', 'wt', 'śr', 'czw', 'pt', 'sob', 'niedz'];
+  const DF = ['poniedziałek', 'wtorek', 'środa', 'czwartek', 'piątek', 'sobota', 'niedziela'];
+  const stats = (d) => { const d0 = d * 1440, d1 = d0 + 1440, by = {}; let brk = 0; E.forEach((en) => { const s = Math.max(en.s, d0), e = Math.min(en.e, d1); if (e <= s) return; if (en.p) by[en.p] = (by[en.p] || 0) + (e - s); else brk += e - s; }); return { by, brk }; };
+  const segsOf = (by, h) => { const tot = Object.values(by).reduce((a, b) => a + b, 0); return Object.keys(by).sort((a, b) => by[b] - by[a]).map((k) => ({ style: 'flex:' + by[k] + ' 1 0;height:' + h + ';background:' + P[k][1] })); };
+
+  const block = (en, s, e, d0, kind) => {
+    const top = px(s - d0 - SH * 60), isBreak = !en.p, c = isBreak ? '#5a5a5f' : P[en.p][1];
+    const solidRun = kind === 'run';
+    const hgt = Math.max(isBreak ? 2 : 18, px(e - s) - (solidRun ? 0 : 2));
+    if (top + hgt <= 0) return null;
+    const work = (en.run ? NOW : en.e) - en.s;
+    const title = isBreak ? 'Przerwa' : (en.intent || 'Skupienie');
+    const aria = title + ', ' + hhmm(en.s) + ', ' + dur(work);
+    const pos = 'top:' + top + 'px;height:' + hgt + 'px;';
+    const o = { stripe: false, box: false, aria, time: hhmm(en.s), title, proj: isBreak ? '' : P[en.p][0], dur: dur(work), showDur: colW >= 100, aFull: false, aMid: false, aOne: false };
+    if (kind === 'stripe') {
+      o.stripe = true;
+      o.style = 'position:absolute;left:3px;right:3px;' + pos + 'border-radius:' + '0 0 6px 6px' + ';background:repeating-linear-gradient(135deg,' + rgba(c, .45) + ' 0 6px,transparent 6px 12px)';
+      return o;
+    }
+    o.box = true;
+    const rad = 6, rr = solidRun ? rad + 'px ' + rad + 'px 0 0' : rad + 'px';
+    const tier = hgt >= 52 ? 'Full' : hgt >= 33 ? 'Mid' : hgt >= 18 ? 'One' : 'None';
+    o['a' + tier] = true;
+    const look = 'background:' + c + ';color:' + (isBreak ? '#f2f2f3' : onOf(c)) + ';';
+    o.style = pos + look + 'border-radius:' + rr + ';' + (tier === 'One' ? 'padding:1px 7px;justify-content:center;' : tier === 'None' ? 'padding:0;' : '');
+    return o;
+  };
+
+  const days = view === 'day' ? [dayIdx] : [0, 1, 2, 3, 4, 5, 6];
+  const colW = (W - 32 - 56 - (narrow ? 0 : 316)) / days.length;
+  const gridH = (24 - SH) * HH;
+  const gridBg = 'background-image:repeating-linear-gradient(to bottom,rgba(255,255,255,' + '.07' + ') 0 1px,transparent 1px ' + HH + 'px);';
+  const cols = days.map((d) => {
+    const d0 = d * 1440, d1 = d0 + 1440, blocks = [];
+    E.forEach((en) => {
+      const s = Math.max(en.s, d0), e = Math.min(en.e, d1);
+      if (e > s) { const b = block(en, s, e, d0, en.run ? 'run' : 'box'); if (b) blocks.push(b); }
+      if (en.run) { const ss = Math.max(NOW, d0), ee = Math.min(en.plan, d1); if (ee > ss) { const b = block(en, ss, ee, d0, 'stripe'); if (b) blocks.push(b); } }
+    });
+    const today = d === 4;
+    return {
+      today, blocks, dn: DN[d], num: String(7 + d),
+      headStyle: 'font-size:13px;font-weight:' + (today ? 700 : 500) + ';color:' + (today ? '#f2f2f3' : '#a1a1a7') + ';display:inline-flex;align-items:center;gap:5px;white-space:nowrap;' + (today ? 'background:rgba(255,255,255,.09);border-radius:8px;padding:3px 10px;' : 'padding:3px 0;'),
+      style: 'flex:1 1 0;min-width:72px;position:relative;height:' + gridH + 'px;border-left:1px solid rgba(255,255,255,' + '.07' + ');' + gridBg + (today ? 'background-color:rgba(255,255,255,' + '.025' + ');' : '')
+    };
+  });
+  const hours = [];
+  for (let h = SH + 1; h < 24; h++) hours.push({ label: pad(h) + ':00', style: 'position:absolute;right:8px;top:' + px((h - SH) * 60) + 'px;transform:translateY(-50%);font-size:11px;color:#8e8e94;font-variant-numeric:tabular-nums' });
+  const nowTop = px(NOW - 4 * 1440 - SH * 60);
+  const showNow = days.includes(4) && view !== 'month';
+
+  const rangeDays = view === 'day' ? [dayIdx] : [0, 1, 2, 3, 4, 5, 6];
+  const by = {}; let brk = 0, n = 0;
+  rangeDays.forEach((d) => { const st = stats(d); Object.keys(st.by).forEach((k) => { by[k] = (by[k] || 0) + st.by[k]; }); brk += st.brk; });
+  E.forEach((en) => { if (en.p && rangeDays.some((d) => en.e > d * 1440 && en.s < d * 1440 + 1440)) n++; });
+
+  const MD = [{ fd: 120, yt: 45 }, { fd: 135, yt: 90 }, { fd: 180, pod: 45 }, { yt: 120, nl: 45 }, { fd: 90, www: 50 }, { yt: 65 }, {}];
+  const cells = [];
+  const monthBy = {}; let mBrk = 0, mN = 0;
+  const cellBy = (i) => i <= 6 ? MD[i] : i <= 13 ? stats(i - 7).by : {};
+  for (let i = 0; i < 35; i++) {
+    const inM = i >= 1 && i <= 31, today = i === 11, cb = cellBy(i), t = Object.values(cb).reduce((a, b) => a + b, 0);
+    const num = i === 0 ? '30' : i <= 31 ? String(i) : String(i - 31);
+    if (inM) { Object.keys(cb).forEach((k) => { monthBy[k] = (monthBy[k] || 0) + cb[k]; }); if (i <= 6) { mN += Math.round(t / 45); mBrk += t ? 25 : 0; } }
+    cells.push({
+      num, sum: t ? dur(t) : '', segs: segsOf(cb, '100%'),
+      aria: num + (t ? ', ' + dur(t) : ''),
+      style: 'display:flex;flex-direction:column;align-items:stretch;text-align:left;gap:6px;padding:8px 10px 10px;min-height:0;overflow:hidden;background:#2e2e31;border-radius:' + '8px' + ';' + (inM ? '' : 'opacity:.38;') + (today ? 'box-shadow:inset 0 0 0 2px #a1a1a7;' : 'box-shadow:inset 0 0 0 1px rgba(255,255,255,.05);'),
+      numStyle: 'font-size:13px;font-weight:600;color:' + (today ? '#fff' : '#a1a1a7') + ';',
+      sumStyle: 'font-size:' + '15px' + ';font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis',
+      barStyle: t ? 'display:flex;gap:1px;height:' + '6px' + ';border-radius:3px;overflow:hidden' : 'display:none'
+    });
+  }
+  if (view === 'month') {
+    Object.keys(by).forEach((k) => delete by[k]);
+    Object.keys(monthBy).forEach((k) => { by[k] = monthBy[k]; });
+    [0, 1, 2, 3, 4, 5, 6].forEach((d) => { mBrk += stats(d).brk; });
+    E.forEach((en) => { if (en.p) mN++; });
+    brk = mBrk; n = mN;
+  }
+  const keys = Object.keys(by).sort((a, b) => by[b] - by[a]);
+  const total = keys.reduce((a, k) => a + by[k], 0), max = keys.length ? by[keys[0]] : 1;
+  const rows = keys.map((k) => ({ name: P[k][0], t: dur(by[k]), dot: 'flex:none;width:9px;height:9px;border-radius:50%;background:' + P[k][1], bar: 'height:4px;border-radius:2px;background:' + P[k][1] + ';width:' + (100 * by[k] / max).toFixed(1) + '%' }));
+
+  const rangeLabel = view === 'week' ? '7–13 grudnia 2026' : view === 'month' ? 'Grudzień 2026' : DF[dayIdx] + ', ' + (7 + dayIdx) + ' grudnia';
+  const sideA = !narrow;
+  return {
+    isGrid: view !== 'month', isMonth: view === 'month',
+    rootStyle: 'width:' + W + 'px;height:' + H + 'px;background:#29292b;color:#f2f2f3;display:flex;flex-direction:column;overflow:hidden',
+    runDot: 'width:8px;height:8px;border-radius:50%;background:' + runCol, runTime,
+    segDay: view === 'day' ? 'on' : '', segWeek: view === 'week' ? 'on' : '', segMonth: view === 'month' ? 'on' : '',
+    plusStyle: 'padding:0;font-size:22px;font-weight:400;',
+    rangeLabel,
+    bodyStyle: 'flex:1;min-height:0;display:flex;flex-direction:' + (sideA ? 'row' : 'column') + ';gap:16px;padding:' + '16px',
+    sumStyle: sideA ? 'order:2;width:300px;flex:none;display:flex;flex-direction:column;gap:14px;padding:16px;border-radius:14px;background:#2e2e31;box-shadow:inset 0 0 0 1px rgba(255,255,255,.07)' : 'order:0;flex:none;display:flex;flex-direction:column;gap:12px;padding:14px 16px;border-radius:14px;background:#2e2e31;box-shadow:inset 0 0 0 1px rgba(255,255,255,.07)',
+    listStyle: sideA ? 'display:flex;flex-direction:column;gap:12px' : 'display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px 24px',
+    backupStyle: sideA ? 'margin-top:auto;display:flex;justify-content:space-between;border-top:1px solid rgba(255,255,255,.07);padding-top:6px' : 'display:flex;gap:4px;margin:-6px 0 -10px -10px',
+    hasData: total > 0, noData: total === 0,
+    totalText: 'Razem: ' + dur(total) + ' · ' + n + ' ' + plural(n),
+    breakText: 'Przerwy: ' + dur(brk),
+    rows, cols, hours,
+    innerStyle: 'min-width:' + (56 + days.length * 72) + 'px;flex:1;min-height:0;display:flex;flex-direction:column',
+    axisStyle: 'width:56px;flex:none;position:relative;height:' + gridH + 'px',
+    showNow, nowText: hhmm(NOW),
+    nowLabel: 'position:absolute;right:4px;top:' + nowTop + 'px;transform:translateY(-50%);background:#e5484d;color:#fff;font-size:11px;font-weight:700;padding:2px 5px;border-radius:5px;font-variant-numeric:tabular-nums;z-index:4',
+    nowLine: 'position:absolute;left:0;right:0;top:' + (nowTop - 1) + 'px;height:2px;background:#e5484d;z-index:5',
+    dows: DN, cells, monthGap: '4px'};
+}
+
+function blockSheet() {
+  const PAL = [['indygo', '#4f46e5'], ['zielony', '#22b35e'], ['pomarańczowy', '#f2801f'], ['czerwony', '#e5484d'], ['fioletowy', '#8b5cf6'], ['żółty', '#e3b500'], ['turkusowy', '#12a5b5'], ['różowy', '#e0489a'], ['przerwa', '#5a5a5f']];
+  const MINS = [5, 20, 30, 45, 60, 95];
+  const rgb = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+  const onOf = (h) => { const c = rgb(h); return (c[0] * 299 + c[1] * 587 + c[2] * 114) / 1000 > 100 ? '#1d1d1f' : '#ffffff'; };
+  const dur = (m) => m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0') + ' min';
+  const rows = PAL.map((p) => {
+    const isBreak = p[0] === 'przerwa', c = p[1];
+    return {
+      name: isBreak ? 'przerwa, real height (no 18 px minimum)' : p[0] + ' ' + c,
+      cells: MINS.map((m) => {
+        const h = Math.max(isBreak ? 2 : 18, m * 0.8 - 2);
+        const o = { time: '10:55', title: isBreak ? 'Przerwa' : 'Scenariusz odcinka 42', proj: isBreak ? '' : 'Kanał YouTube', dur: dur(m), showDur: true, box: false, aFull: false, aMid: false, aOne: false, wrap: 'height:' + h + 'px;position:relative' };
+        o.box = true;
+        const tier = h >= 52 ? 'Full' : h >= 33 ? 'Mid' : h >= 18 ? 'One' : 'None';
+        o['a' + tier] = true;
+    const look = 'background:' + c + ';color:' + (isBreak ? '#f2f2f3' : onOf(c)) + ';';
+        o.style = 'height:' + h + 'px;' + look + 'border-radius:' + 6 + 'px;' + (tier === 'One' ? 'padding:1px 7px;justify-content:center;' : tier === 'None' ? 'padding:0;' : '');
+        return o;
+      })
+    };
+  });
+  return {
+    rows,
+    heads: MINS.map((m) => m + ' min · ' + Math.max(18, m * 0.8 - 2) + ' px'),
+    rootStyle: 'width:1120px;box-sizing:border-box;padding:32px 40px;background:#29292b;color:#f2f2f3;display:grid;grid-template-columns:140px repeat(6,minmax(0,1fr));gap:14px 12px;align-content:start'
+  };
+}
+
+function entryDialogs() {
+      const PR = [['fd', 'Focus Doubler', '#4f46e5'], ['yt', 'Kanał YouTube', '#f2801f'], ['pod', 'Podcast', '#22b35e'], ['nl', 'Newsletter', '#e3b500'], ['www', 'Strona www', '#12a5b5']];
+  const DEL = ['kurs', 'Kurs online (usunięty)', '#e0489a'];
+  const seg = (on) => 'height:36px;flex:1;padding:0 16px;border-radius:7px;font-weight:500;' + (on ? 'background:#4a4a4e;color:#f2f2f3;box-shadow:0 1px 2px rgba(0,0,0,.25)' : 'background:none;color:#a1a1a7');
+  const mk = (o) => {
+    const sel = o.proj || 'fd', list = o.deleted ? PR.concat([DEL]) : PR;
+    const cur = list.find((p) => p[0] === sel);
+    const err = o.err || '';
+    return Object.assign({
+      isEntry: !o.isImport, isImport: !!o.isImport,
+      segS: seg(o.kind !== 'break'), segB: seg(o.kind === 'break'),
+      projName: cur ? cur[1] : '', projSq: 'background:' + (cur ? cur[2] : '#000'),
+      menu: list.map((p) => ({
+        name: p[1], check: p[0] === sel ? '✓' : '', sq: 'background:' + p[2],
+        row: 'display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:0 8px;border-radius:7px;text-align:left;' + (p[0] === sel ? 'background:rgba(255,255,255,.06)' : 'background:none') + (p[0] === 'kurs' ? ';color:#a1a1a7' : ''),
+      })),
+      intentText: o.intent || 'Intencja', intentStyle: o.intent ? '' : 'color:#7c7c82',
+      hasErr: !!err, err,
+      endStyle: 'width:96px;' + (err ? 'box-shadow:inset 0 0 0 2px #ff8a8f' : ''),
+      nextDay: o.nextDay || '',
+      saveStyle: 'background:#4f46e5;color:#fff;font-weight:600;' + (err ? 'opacity:.4;cursor:default' : ''),
+      delText: o.confirm ? 'Kliknij jeszcze raz, by usunąć' : 'Usuń',
+      delStyle: o.confirm ? 'background:#e5484d;color:#fff;font-weight:600' : 'background:none;color:#ff8a8f;padding:0 8px',
+      showDelete: !!o.edit
+    }, o);
+  };
+  const dialogs = [
+    mk({ capTitle: 'New entry', cap: '„+” in week view: today, end = now rounded down to 5 min', title: 'Nowy wpis', showKind: true, showProj: true, showIntent: true, kind: 'session', proj: 'fd', intent: '', date: '11.12.2026', start: '15:55', end: '16:20' }),
+    mk({ capTitle: 'New entry, break', cap: '„+” in the view of another day: 09:00–09:25', title: 'Nowy wpis', showKind: true, kind: 'break', date: '10.12.2026', start: '09:00', end: '09:25' }),
+    mk({ capTitle: 'Edit session', cap: 'after clicking a block', title: 'Edytuj sesję', edit: true, showProj: true, showIntent: true, proj: 'yt', intent: 'Scenariusz odcinka 42', date: '07.12.2026', start: '10:55', end: '11:40' }),
+    mk({ capTitle: 'Edit session, deleted project', cap: 'open list with the „Nazwa (usunięty)” item', title: 'Edytuj sesję', edit: true, showProj: true, showIntent: true, proj: 'kurs', deleted: true, menuOpen: true, intent: 'Lekcja 3 – nagranie', date: '02.12.2026', start: '18:10', end: '18:55' }),
+    mk({ capTitle: 'Edit break', cap: 'no project, no intent', title: 'Edytuj przerwę', edit: true, date: '08.12.2026', start: '12:30', end: '13:20' }),
+    mk({ capTitle: 'Validation', cap: 'message below the fields, saving blocked', title: 'Edytuj sesję', edit: true, showProj: true, showIntent: true, proj: 'yt', intent: 'Nagranie intro', date: '07.12.2026', start: '12:50', end: '13:40', err: 'Wpis nachodzi na inny (13:10–13:55)' }),
+    mk({ capTitle: 'Delete confirmation', cap: 'after the first click, for 3 s', title: 'Edytuj sesję', edit: true, confirm: true, showProj: true, showIntent: true, proj: 'www', intent: 'Poprawki na stronie', date: '09.12.2026', start: '14:00', end: '14:25' }),
+    mk({ capTitle: 'Import confirmation', cap: 'before data is replaced (§16)', title: 'Import kopii', isImport: true })
+  ];
+  return {
+    dialogs,
+    rootStyle: 'display:grid;grid-template-columns:repeat(auto-fill,484px);gap:40px 40px;align-content:start',
+    dialogStyle: 'position:static;margin:0;width:460px;padding:22px;border:1px solid #545459;border-radius:14px;background:#3a3a3e;color:#f2f2f3;box-shadow:0 24px 60px rgba(0,0,0,.55)',
+    formStyle: 'display:grid;grid-template-columns:72px minmax(0,1fr);align-items:center;gap:10px 12px',
+    labStyle: 'text-align:right'};
+}
+
+/* renderer: {{path}} lookups, <sc-if value>, <sc-for list as> */
+const get = (path, scope) => path.trim().split('.').reduce((o, k) => o?.[k], scope);
+const fill = (text, scope) => text.replace(/\{\{([^}]+)\}\}/g, (_, p) => get(p, scope) ?? '');
+const raw = (el, attr, scope) => get(el.getAttribute(attr).slice(2, -2), scope);
+function render(from, scope, to) {
+  for (const node of from.childNodes) {
+    if (node.nodeType === 3) to.append(fill(node.data, scope));
+    else if (node.localName === 'sc-if') { if (raw(node, 'value', scope)) render(node, scope, to); }
+    else if (node.localName === 'sc-for') raw(node, 'list', scope).forEach((item) => render(node, { ...scope, [node.getAttribute('as')]: item }, to));
+    else if (node.nodeType === 1) {
+      const el = node.cloneNode(false);
+      for (const a of el.attributes) a.value = fill(a.value, scope);
+      render(node, scope, el);
+      to.append(el);
+    }
+  }
+}
+const mount = (id, data, to) => render(document.getElementById(id).content, data, to);
+
+const frames = {
+  views: [
+    ['Week, 1400 px: running session, entry across midnight starts on Wednesday', { view: 'week' }],
+    ['Month, 1400 px', { view: 'month' }],
+    ['Day, 1400 px: second part of the entry across midnight', { view: 'day', day: 3, sh: 0 }],
+    ['Day, 1400 px: today with a running break', { view: 'day', sh: 8, running: 'break' }],
+  ],
+  narrow: [
+    ['Week below 900 px: summary above the grid', { view: 'week', sh: 8, w: 899, h: 900 }],
+    ['Week at 700 px: columns under 100 px hide the duration', { view: 'week', sh: 8, w: 700, h: 900 }],
+    ['Week at 540 px: columns stop at 72 px, the grid scrolls sideways', { view: 'week', sh: 8, w: 540, h: 900 }],
+    ['Day without entries', { view: 'day', day: 6, sh: 7, w: 860, h: 900 }],
+  ],
+};
+for (const [id, list] of Object.entries(frames)) {
+  for (const [caption, props] of list) {
+    const figure = document.createElement('figure');
+    figure.innerHTML = `<figcaption>${caption}</figcaption>`;
+    mount('t-calendar', calendar(props), figure);
+    document.getElementById(id).append(figure);
+  }
+}
+mount('t-blocks', blockSheet(), document.getElementById('blocks'));
+mount('t-dialogs', entryDialogs(), document.getElementById('dialogs'));
+})();
+</script>
+</body>
+</html>

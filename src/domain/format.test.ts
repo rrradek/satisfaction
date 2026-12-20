@@ -12,6 +12,7 @@ import {
   luminance,
   pluralSession,
 } from './format';
+import { PROJECT_COLORS } from './projects';
 
 describe('formatClock', () => {
   it('formats mm:ss below one hour', () => {
@@ -140,12 +141,8 @@ describe('color helpers', () => {
     expect(luminance('#000000')).toBe(0);
   });
 
-  it('uses dark text on bright project colors', () => {
-    expect(colorOn('#e3b500')).toBe('#1d1d1f');
-  });
-
-  it('uses white text on dark project colors', () => {
-    expect(colorOn('#4f46e5')).toBe('#ffffff');
+  it('uses white text on indigo and dark text on the other palette colors', () => {
+    expect(PROJECT_COLORS.filter((c) => colorOn(c) === '#ffffff')).toEqual(['#4f46e5']);
   });
 
   it('rejects anything but #rrggbb', () => {

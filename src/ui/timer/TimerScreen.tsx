@@ -164,6 +164,8 @@ export function TimerScreen({ snapshot, store, onUserGesture, onPreviewBowl }: T
         '--color-text-secondary': onColor,
         '--color-dial-ticks': onColor,
         '--color-on': onColor,
+        // Panels move away from the text color, so they never lower its contrast.
+        '--color-done-panel': onColor === '#ffffff' ? 'rgba(0, 0, 0, 0.14)' : 'rgba(255, 255, 255, 0.14)',
       } as CSSProperties)
     : undefined;
   const flashing = done && state.doneAt !== null && now - state.doneAt < FLASH_TOTAL_MS;

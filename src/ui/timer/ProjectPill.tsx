@@ -19,7 +19,8 @@ export function ProjectPill({ project, active, open, onToggle }: ProjectPillProp
       aria-expanded={active ? open : undefined}
       onClick={onToggle}
     >
-      <span className="project-dot" style={{ background: project.color }} aria-hidden="true" />
+      {/* --color-on is set only in `done`, where the project color is the background. */}
+      <span className="project-dot" style={{ background: `var(--color-on, ${project.color})` }} aria-hidden="true" />
       <span className="project-pill-name">{project.name}</span>
       {active ? (
         <svg className="project-pill-arrows" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
