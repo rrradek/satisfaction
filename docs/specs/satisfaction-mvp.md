@@ -55,7 +55,7 @@ Jedyna specyfikacja aplikacji. Sekcje 3–13 opisują timer. Ich źródłem jest
   - tekst drugorzędny `#a1a1a7`;
   - kreski tarczy `#d6d6da`.
 - Faza `break`: jaśniejsze tło `#48484b` (panel `#525256`, obramowania `#626267`).
-- Faza `done`: całe tło w kolorze projektu. Tekst biały, a dla jasnych kolorów (luminancja (r·299+g·587+b·114)/1000 > 165) ciemny `#1d1d1f`. Ten „kolor na projekcie” (dalej: kolor-on) służy też do tarczy i przycisków w tej fazie.
+- Faza `done`: całe tło w kolorze projektu. Tekst biały, a dla jasnych kolorów (luminancja (r·299+g·587+b·114)/1000 > 100) ciemny `#1d1d1f`. Ten „kolor na projekcie” (dalej: kolor-on) służy też do tarczy i przycisków w tej fazie.
 - Zmiana tła płynna (ok. 0,6 s).
 - Font systemowy (SF Pro na Macu, fallback Inter, system-ui). Duży czas w SF Pro Rounded (`ui-rounded`, fallback font systemowy). Bez fontów pobieranych z sieci.
 - Paleta 8 kolorów projektów (nazwy dla dostępności): indygo `#4f46e5`, zielony `#22b35e`, pomarańczowy `#f2801f`, czerwony `#e5484d`, fioletowy `#8b5cf6`, żółty `#e3b500`, turkusowy `#12a5b5`, różowy `#e0489a`.
@@ -297,8 +297,10 @@ Jeśli zapis do IndexedDB się nie uda, w linii błędu pojawia się „Nie uda�
   - tło w kolorze projektu, tekst biały albo `#1d1d1f` według reguły luminancji (§4);
   - zawartość od góry: godzina startu, intencja (pusta → „Skupienie”), nazwa projektu (przygaszona), w prawym dolnym rogu czas pracy („33 min”, „1 h 05 min”);
   - przy małej wysokości kolejne linie znikają od dołu, tekst ucinany wielokropkiem;
+  - w kolumnie węższej niż 100 px czas pracy jest ukryty, żeby zmieściła się intencja;
   - minimalna wysokość 18 px, odstęp 2 px między sąsiednimi blokami.
-- **Blok przerwy:** szary (`#5a5a5f`) z napisem „Przerwa” i długością.
+- **Blok przerwy:** szary (`#5a5a5f`) z napisem „Przerwa” i długością (długość ukryta w kolumnie węższej niż 100 px, jak w sesji). Wysokość odpowiada rzeczywistej długości, bez minimum 18 px (najmniej 2 px, żeby blok było widać), więc przerwa nie nachodzi na następną sesję. Poniżej 18 px wysokości blok nie ma tekstu.
+- Tekst ukryty w bloku (sesji lub przerwy) zostaje w jego etykiecie dla czytników ekranu.
 - **Trwająca sesja:** od `runStart` do „teraz” pełny blok, od „teraz” do przewidywanego końca blok w paski (kolor projektu, przezroczystość 45%). W pauzie część „do teraz” jest pełna, a koniec przesuwa się na żywo.
 - **Trwająca przerwa:** tak samo, tylko na szaro. Po przekroczeniu planu jest tylko pełna część do „teraz”.
 - Kliknięcie trwającej sesji lub przerwy przenosi do widoku timera (nie da się ich edytować).
