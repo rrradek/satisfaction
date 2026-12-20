@@ -23,3 +23,8 @@ if (import.meta.env.PROD) {
     void registerServiceWorker(navigator.serviceWorker, `${import.meta.env.BASE_URL}sw.js`);
   });
 }
+
+// Dev-only console helper `seedEntries(5000)` for performance measurement.
+if (import.meta.env.DEV) {
+  void import('./dev/registerSeed.ts').then((module) => module.registerSeed());
+}
