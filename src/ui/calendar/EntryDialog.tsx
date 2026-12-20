@@ -64,10 +64,7 @@ export function EntryDialog({ entry, viewedDay, state, now, store, onClose }: En
   const save = async (): Promise<void> => {
     if (busy) return;
     const built = buildEntry(fields, state.projects, now, entry ? entry.id : crypto.randomUUID(), entry);
-    if (!built) {
-      setError('Podaj datę oraz godziny');
-      return;
-    }
+    if (!built) return;
     setBusy(true);
     try {
       const db = await getDb();
@@ -178,6 +175,7 @@ export function EntryDialog({ entry, viewedDay, state, now, store, onClose }: En
             <input
               id="entry-date"
               type="date"
+              required
               value={fields.date}
               onChange={(e) => set({ date: e.target.value })}
             />
@@ -187,6 +185,7 @@ export function EntryDialog({ entry, viewedDay, state, now, store, onClose }: En
             <input
               id="entry-start"
               type="time"
+              required
               value={fields.start}
               onChange={(e) => set({ start: e.target.value })}
             />
@@ -196,6 +195,7 @@ export function EntryDialog({ entry, viewedDay, state, now, store, onClose }: En
             <input
               id="entry-end"
               type="time"
+              required
               value={fields.end}
               onChange={(e) => set({ end: e.target.value })}
             />
