@@ -24,6 +24,8 @@ export interface Store {
   getSnapshot(): Snapshot;
   /** Called after every history write finished (successfully or not). */
   subscribeHistory(listener: () => void): () => void;
+  /** Tells history subscribers that entries were written outside the timer (calendar editor). */
+  notifyHistory(): void;
   dispatch(action: StoreAction): void;
   start(): void;
   stop(): void;
@@ -167,6 +169,9 @@ export function createStore(
       return () => {
         historyListeners.delete(listener);
       };
+    },
+    notifyHistory() {
+      historyListeners.forEach((l) => l());
     },
     dispatch,
     start() {

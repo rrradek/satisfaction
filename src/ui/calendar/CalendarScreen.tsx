@@ -4,9 +4,11 @@ import { liveSpan } from '../../domain/calendarLayout';
 import { addDays, shiftAnchor, startOfDay, viewRange } from '../../domain/calendarRange';
 import { formatCountdown } from '../../domain/format';
 import { breakView } from '../../domain/phaseText';
+import type { Entry } from '../../domain/entry';
 import type { CalView } from '../../domain/state';
 import { remainingMs } from '../../domain/timerMachine';
 import type { Snapshot, Store } from '../../store';
+import { EntryDialog } from './EntryDialog';
 import { MonthGrid } from './MonthGrid';
 import { Summary } from './Summary';
 import { TimeGrid } from './TimeGrid';
@@ -17,7 +19,7 @@ const BREAK_DOT_COLOR = '#b4b4b9';
 
 interface CalendarScreenProps {
   snapshot: Snapshot;
-  store: Pick<Store, 'dispatch' | 'subscribeHistory'>;
+  store: Pick<Store, 'dispatch' | 'subscribeHistory' | 'notifyHistory'>;
   onBack: () => void;
 }
 
@@ -33,6 +35,8 @@ export function CalendarScreen({ snapshot, store, onBack }: CalendarScreenProps)
   } else if (state.phase === 'break') {
     live = { color: BREAK_DOT_COLOR, time: breakView(state, now).time };
   }
+
+  const [editing, setEditing] = useState<{ entry?: Entry } | null>(null);
 
   const range = viewRange(state.calView, anchor);
   const rangeFrom = range.from.getTime();
@@ -65,7 +69,7 @@ export function CalendarScreen({ snapshot, store, onBack }: CalendarScreenProps)
         onPrev={() => setAnchor(shiftAnchor(state.calView, anchor, -1))}
         onToday={() => setAnchor(startOfDay(new Date(now)))}
         onNext={() => setAnchor(shiftAnchor(state.calView, anchor, 1))}
-        onAdd={() => undefined}
+        onAdd={() => setEditing({})}
       />
       <div className="cal-body">
         {state.calView === 'month' ? (
@@ -86,10 +90,21 @@ export function CalendarScreen({ snapshot, store, onBack }: CalendarScreenProps)
             now={now}
             live={liveSpan(state, now)}
             onOpenTimer={onBack}
+            onEdit={(entry) => setEditing({ entry })}
           />
         )}
         <Summary totals={totals} />
       </div>
+      {editing && (
+        <EntryDialog
+          entry={editing.entry}
+          viewedDay={state.calView === 'day' ? anchor.getTime() : null}
+          state={state}
+          now={now}
+          store={store}
+          onClose={() => setEditing(null)}
+        />
+      )}
     </div>
   );
 }

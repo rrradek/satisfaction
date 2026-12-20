@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildEntry, defaultEntryFields, validateEntry, type EntryFields } from './entries';
+import { buildEntry, defaultEntryFields, entryToFields, validateEntry, type EntryFields } from './entries';
 import type { Entry } from './entry';
 import { createDefaultState, type AppState } from './state';
 
@@ -192,5 +192,20 @@ describe('defaultEntryFields', () => {
   it('uses 09:00–09:25 for another day', () => {
     const f = defaultEntryFields(at(12, 0, 10), NOW, 'youtube');
     expect(f).toMatchObject({ date: '2026-06-10', start: '09:00', end: '09:25' });
+  });
+});
+
+describe('entryToFields', () => {
+  it('round-trips an entry through the form fields', () => {
+    const entry = stored('a', at(10, 5), at(10, 40));
+    const f = entryToFields(entry);
+    expect(f).toMatchObject({ date: '2026-06-15', start: '10:05', end: '10:40', projectId: 'youtube' });
+    expect(buildEntry(f, projects, NOW, 'a', entry)).toMatchObject({ start: entry.start, end: entry.end });
+  });
+
+  it('keeps the snapshot of a deleted project when editing', () => {
+    const entry = { ...stored('a', at(10), at(11)), projectId: 'gone', projectName: 'Stary', projectColor: '#111111' };
+    const built = buildEntry(entryToFields(entry), projects, NOW, 'a', entry);
+    expect(built).toMatchObject({ projectId: 'gone', projectName: 'Stary', projectColor: '#111111' });
   });
 });

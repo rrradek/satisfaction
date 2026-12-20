@@ -29,6 +29,8 @@ interface TimeGridProps {
   live: LiveSpan | null;
   /** Opens the timer view (click on a running block). */
   onOpenTimer: () => void;
+  /** Opens the editor for a finished entry. */
+  onEdit: (entry: Entry) => void;
 }
 
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
@@ -47,6 +49,7 @@ export function TimeGrid({
   now,
   live,
   onOpenTimer,
+  onEdit,
 }: TimeGridProps) {
   const pxPerHour = hourPx(view);
   const dayCount = view === 'day' ? 1 : 7;
@@ -119,6 +122,7 @@ export function TimeGrid({
                   key={`${block.entry.id}-${block.from}`}
                   block={block}
                   columnWidth={columnWidth}
+                  onOpen={() => onEdit(block.entry)}
                 />
               ))}
               {live && (
