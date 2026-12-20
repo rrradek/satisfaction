@@ -126,7 +126,7 @@ const hex = (k) => (PAL.find((p) => p[0] === k) || PAL[0])[1];
 const rgb = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
 const rgba = (h, o) => { const c = rgb(h); return `rgba(${c[0]},${c[1]},${c[2]},${o})`; };
 const lum = (h) => { const c = rgb(h); return (c[0] * 299 + c[1] * 587 + c[2] * 114) / 1000; };
-const onOf = (h) => lum(h) > 165 ? '#1d1d1f' : '#ffffff';
+const onOf = (h) => lum(h) > 100 ? '#1d1d1f' : '#ffffff';
 const icon = (id, cls = 'i') => `<svg class="${cls}" aria-hidden="true"><use href="#icon-${id}"/></svg>`;
 
 /* dial, spec §6 */

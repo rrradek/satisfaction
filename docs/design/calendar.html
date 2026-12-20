@@ -115,9 +115,9 @@ body{margin:0;background:#1c1c1e;color:#f2f2f3;font:15px/1.35 -apple-system,Blin
               <sc-if value="{{b.stripe}}"><span aria-hidden="true" style="{{b.style}}"></span></sc-if>
               <sc-if value="{{b.box}}">
                 <button class="blk" aria-label="{{b.aria}}" style="{{b.style}}">
-                  <sc-if value="{{b.aFull}}"><span class="t">{{b.time}}</span><span class="r"><span class="i">{{b.title}}</span></span><span class="r" style="margin-top:auto"><span class="p">{{b.proj}}</span><span class="d">{{b.dur}}</span></span></sc-if>
-                  <sc-if value="{{b.aMid}}"><span class="t">{{b.time}}</span><span class="r"><span class="i">{{b.title}}</span><span class="d">{{b.dur}}</span></span></sc-if>
-                  <sc-if value="{{b.aOne}}"><span class="r"><span class="t">{{b.time}}</span><span class="i">{{b.title}}</span><span class="d">{{b.dur}}</span></span></sc-if>
+                  <sc-if value="{{b.aFull}}"><span class="t">{{b.time}}</span><span class="r"><span class="i">{{b.title}}</span></span><span class="r" style="margin-top:auto"><span class="p">{{b.proj}}</span><sc-if value="{{b.showDur}}"><span class="d">{{b.dur}}</span></sc-if></span></sc-if>
+                  <sc-if value="{{b.aMid}}"><span class="t">{{b.time}}</span><span class="r"><span class="i">{{b.title}}</span><sc-if value="{{b.showDur}}"><span class="d">{{b.dur}}</span></sc-if></span></sc-if>
+                  <sc-if value="{{b.aOne}}"><span class="r"><span class="t">{{b.time}}</span><span class="i">{{b.title}}</span><sc-if value="{{b.showDur}}"><span class="d">{{b.dur}}</span></sc-if></span></sc-if>
                 </button>
               </sc-if>
             </sc-for>
@@ -155,9 +155,9 @@ body{margin:0;background:#1c1c1e;color:#f2f2f3;font:15px/1.35 -apple-system,Blin
       <div style="{{b.wrap}}">
         <sc-if value="{{b.box}}">
           <button class="blk" style="{{b.style}}">
-            <sc-if value="{{b.aFull}}"><span class="t">{{b.time}}</span><span class="r"><span class="i">{{b.title}}</span></span><span class="r" style="margin-top:auto"><span class="p">{{b.proj}}</span><span class="d">{{b.dur}}</span></span></sc-if>
-            <sc-if value="{{b.aMid}}"><span class="t">{{b.time}}</span><span class="r"><span class="i">{{b.title}}</span><span class="d">{{b.dur}}</span></span></sc-if>
-            <sc-if value="{{b.aOne}}"><span class="r"><span class="t">{{b.time}}</span><span class="i">{{b.title}}</span><span class="d">{{b.dur}}</span></span></sc-if>
+            <sc-if value="{{b.aFull}}"><span class="t">{{b.time}}</span><span class="r"><span class="i">{{b.title}}</span></span><span class="r" style="margin-top:auto"><span class="p">{{b.proj}}</span><sc-if value="{{b.showDur}}"><span class="d">{{b.dur}}</span></sc-if></span></sc-if>
+            <sc-if value="{{b.aMid}}"><span class="t">{{b.time}}</span><span class="r"><span class="i">{{b.title}}</span><sc-if value="{{b.showDur}}"><span class="d">{{b.dur}}</span></sc-if></span></sc-if>
+            <sc-if value="{{b.aOne}}"><span class="r"><span class="t">{{b.time}}</span><span class="i">{{b.title}}</span><sc-if value="{{b.showDur}}"><span class="d">{{b.dur}}</span></sc-if></span></sc-if>
           </button>
         </sc-if>
       </div>
@@ -243,7 +243,7 @@ function calendar(props) {
   const P = { fd: ['Focus Doubler', '#4f46e5'], yt: ['Kanał YouTube', '#f2801f'], pod: ['Podcast', '#22b35e'], nl: ['Newsletter', '#e3b500'], www: ['Strona www', '#12a5b5'] };
   const rgb = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
   const rgba = (h, o) => { const c = rgb(h); return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + o + ')'; };
-  const onOf = (h) => { const c = rgb(h); return (c[0] * 299 + c[1] * 587 + c[2] * 114) / 1000 > 165 ? '#1d1d1f' : '#ffffff'; };
+  const onOf = (h) => { const c = rgb(h); return (c[0] * 299 + c[1] * 587 + c[2] * 114) / 1000 > 100 ? '#1d1d1f' : '#ffffff'; };
   const tm = (s) => { const a = s.split(':').map(Number); return a[0] * 60 + a[1]; };
   const pad = (n) => String(n).padStart(2, '0');
   const hhmm = (m) => { m = ((m % 1440) + 1440) % 1440; return pad(Math.floor(m / 60)) + ':' + pad(m % 60); };
@@ -279,13 +279,13 @@ function calendar(props) {
   const block = (en, s, e, d0, kind) => {
     const top = px(s - d0 - SH * 60), isBreak = !en.p, c = isBreak ? '#5a5a5f' : P[en.p][1];
     const solidRun = kind === 'run';
-    const hgt = kind === 'stripe' ? Math.max(18, px(e - s) - 2) : solidRun ? Math.max(18, px(e - s)) : Math.max(18, px(e - s) - 2);
+    const hgt = Math.max(isBreak ? 2 : 18, px(e - s) - (solidRun ? 0 : 2));
     if (top + hgt <= 0) return null;
     const work = (en.run ? NOW : en.e) - en.s;
     const title = isBreak ? 'Przerwa' : (en.intent || 'Skupienie');
     const aria = title + ', ' + hhmm(en.s) + ', ' + dur(work);
     const pos = 'top:' + top + 'px;height:' + hgt + 'px;';
-    const o = { stripe: false, box: false, aria, time: hhmm(en.s), title, proj: isBreak ? '' : P[en.p][0], dur: dur(work), aFull: false, aMid: false, aOne: false };
+    const o = { stripe: false, box: false, aria, time: hhmm(en.s), title, proj: isBreak ? '' : P[en.p][0], dur: dur(work), showDur: colW >= 100, aFull: false, aMid: false, aOne: false };
     if (kind === 'stripe') {
       o.stripe = true;
       o.style = 'position:absolute;left:3px;right:3px;' + pos + 'border-radius:' + '0 0 6px 6px' + ';background:repeating-linear-gradient(135deg,' + rgba(c, .45) + ' 0 6px,transparent 6px 12px)';
@@ -293,14 +293,15 @@ function calendar(props) {
     }
     o.box = true;
     const rad = 6, rr = solidRun ? rad + 'px ' + rad + 'px 0 0' : rad + 'px';
-    const tier = hgt >= 52 ? 'Full' : hgt >= 33 ? 'Mid' : 'One';
+    const tier = hgt >= 52 ? 'Full' : hgt >= 33 ? 'Mid' : hgt >= 18 ? 'One' : 'None';
     o['a' + tier] = true;
     const look = 'background:' + c + ';color:' + (isBreak ? '#f2f2f3' : onOf(c)) + ';';
-    o.style = pos + look + 'border-radius:' + rr + ';' + (tier === 'One' ? 'padding:1px 7px;justify-content:center;' : '');
+    o.style = pos + look + 'border-radius:' + rr + ';' + (tier === 'One' ? 'padding:1px 7px;justify-content:center;' : tier === 'None' ? 'padding:0;' : '');
     return o;
   };
 
   const days = view === 'day' ? [dayIdx] : [0, 1, 2, 3, 4, 5, 6];
+  const colW = (W - 32 - 56 - (narrow ? 0 : 316)) / days.length;
   const gridH = (24 - SH) * HH;
   const gridBg = 'background-image:repeating-linear-gradient(to bottom,rgba(255,255,255,' + '.07' + ') 0 1px,transparent 1px ' + HH + 'px);';
   const cols = days.map((d) => {
@@ -384,20 +385,20 @@ function blockSheet() {
   const PAL = [['indygo', '#4f46e5'], ['zielony', '#22b35e'], ['pomarańczowy', '#f2801f'], ['czerwony', '#e5484d'], ['fioletowy', '#8b5cf6'], ['żółty', '#e3b500'], ['turkusowy', '#12a5b5'], ['różowy', '#e0489a'], ['przerwa', '#5a5a5f']];
   const MINS = [5, 20, 30, 45, 60, 95];
   const rgb = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
-  const onOf = (h) => { const c = rgb(h); return (c[0] * 299 + c[1] * 587 + c[2] * 114) / 1000 > 165 ? '#1d1d1f' : '#ffffff'; };
+  const onOf = (h) => { const c = rgb(h); return (c[0] * 299 + c[1] * 587 + c[2] * 114) / 1000 > 100 ? '#1d1d1f' : '#ffffff'; };
   const dur = (m) => m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0') + ' min';
   const rows = PAL.map((p) => {
     const isBreak = p[0] === 'przerwa', c = p[1];
     return {
-      name: isBreak ? 'przerwa' : p[0] + ' ' + c,
+      name: isBreak ? 'przerwa, real height (no 18 px minimum)' : p[0] + ' ' + c,
       cells: MINS.map((m) => {
-        const h = Math.max(18, m * 0.8 - 2);
-        const o = { time: '10:55', title: isBreak ? 'Przerwa' : 'Scenariusz odcinka 42', proj: isBreak ? '' : 'Kanał YouTube', dur: dur(m), box: false, aFull: false, aMid: false, aOne: false, wrap: 'height:' + h + 'px;position:relative' };
+        const h = Math.max(isBreak ? 2 : 18, m * 0.8 - 2);
+        const o = { time: '10:55', title: isBreak ? 'Przerwa' : 'Scenariusz odcinka 42', proj: isBreak ? '' : 'Kanał YouTube', dur: dur(m), showDur: true, box: false, aFull: false, aMid: false, aOne: false, wrap: 'height:' + h + 'px;position:relative' };
         o.box = true;
-        const tier = h >= 52 ? 'Full' : h >= 33 ? 'Mid' : 'One';
+        const tier = h >= 52 ? 'Full' : h >= 33 ? 'Mid' : h >= 18 ? 'One' : 'None';
         o['a' + tier] = true;
     const look = 'background:' + c + ';color:' + (isBreak ? '#f2f2f3' : onOf(c)) + ';';
-        o.style = 'height:' + h + 'px;' + look + 'border-radius:' + 6 + 'px;' + (tier === 'One' ? 'padding:1px 7px;justify-content:center;' : '');
+        o.style = 'height:' + h + 'px;' + look + 'border-radius:' + 6 + 'px;' + (tier === 'One' ? 'padding:1px 7px;justify-content:center;' : tier === 'None' ? 'padding:0;' : '');
         return o;
       })
     };
@@ -481,7 +482,7 @@ const frames = {
   ],
   narrow: [
     ['Week below 900 px: summary above the grid', { view: 'week', sh: 8, w: 899, h: 900 }],
-    ['Week at 700 px', { view: 'week', sh: 8, w: 700, h: 900 }],
+    ['Week at 700 px: columns under 100 px hide the duration', { view: 'week', sh: 8, w: 700, h: 900 }],
     ['Week at 540 px: columns stop at 72 px, the grid scrolls sideways', { view: 'week', sh: 8, w: 540, h: 900 }],
     ['Day without entries', { view: 'day', day: 6, sh: 7, w: 860, h: 900 }],
   ],
