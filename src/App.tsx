@@ -1,10 +1,11 @@
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { audio } from './audio/scheduler';
 import { audioPlan } from './domain/audioPlan';
 import { formatCountdown } from './domain/format';
 import { breakView, doneView } from './domain/phaseText';
 import { remainingMs } from './domain/timerMachine';
 import { store } from './store';
+import { CalendarScreen } from './ui/calendar/CalendarScreen';
 import { TimerScreen } from './ui/timer/TimerScreen';
 
 const DEFAULT_TITLE = 'Satisfaction';
@@ -13,6 +14,7 @@ export default function App() {
   const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot);
   const { state, now } = snapshot;
   const { phase } = state;
+  const [screen, setScreen] = useState<'timer' | 'calendar'>('timer');
 
   useEffect(() => {
     store.start();
@@ -41,7 +43,7 @@ export default function App() {
   }, [title]);
 
   // Page background: project color in `done`, lighter grey in `break` (§4). The body animates it (0.6 s).
-  const background = phase === 'done' ? (project?.color ?? '') : phase === 'break' ? 'var(--color-break-bg)' : '';
+  const background = screen === 'calendar' ? '' : phase === 'done' ? (project?.color ?? '') : phase === 'break' ? 'var(--color-break-bg)' : '';
   useEffect(() => {
     document.body.style.backgroundColor = background;
     return () => {
@@ -49,10 +51,15 @@ export default function App() {
     };
   }, [background]);
 
+  if (screen === 'calendar') {
+    return <CalendarScreen snapshot={snapshot} store={store} onBack={() => setScreen('timer')} />;
+  }
+
   return (
     <main className="app-column">
       <TimerScreen snapshot={snapshot} store={store} onUserGesture={audio.unlock}
         onPreviewBowl={() => audio.preview('bowl')}
+        onOpenCalendar={() => setScreen('calendar')}
       />
     </main>
   );
