@@ -43,7 +43,7 @@ export function TimeGrid({ view, anchor, entries, projects, todayStart }: TimeGr
     observer.observe(first);
     measure();
     return () => observer.disconnect();
-  }, [dayCount]);
+  }, [dayCount, firstMs]);
 
   const style = { '--hour-px': `${pxPerHour}px`, '--day-count': dayCount } as CSSProperties;
 
