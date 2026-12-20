@@ -78,6 +78,18 @@ export function defaultEntryFields(
   return { ...base, date: formatDateField(viewedDay), start: '09:00', end: '09:25' };
 }
 
+/** Dialog values for editing an existing entry (§15.4). */
+export function entryToFields(entry: Entry): EntryFields {
+  return {
+    kind: entry.kind,
+    projectId: entry.projectId,
+    intent: entry.intent,
+    date: formatDateField(entry.start),
+    start: formatTimeOfDay(entry.start),
+    end: formatTimeOfDay(entry.end),
+  };
+}
+
 /**
  * Builds an entry from form fields. Returns null when date or times cannot be parsed.
  * Changing start or end resets `pausedMs` to 0; breaks have no project or intent.

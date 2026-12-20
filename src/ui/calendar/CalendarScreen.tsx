@@ -6,6 +6,8 @@ import { breakView } from '../../domain/phaseText';
 import type { CalView } from '../../domain/state';
 import { remainingMs } from '../../domain/timerMachine';
 import type { Snapshot, Store } from '../../store';
+import type { Entry } from '../../domain/entry';
+import { EntryDialog } from './EntryDialog';
 import { TimeGrid } from './TimeGrid';
 import { TopBar, type LiveIndicator } from './TopBar';
 import { useRangeEntries } from './useRangeEntries';
@@ -14,7 +16,7 @@ const BREAK_DOT_COLOR = '#b4b4b9';
 
 interface CalendarScreenProps {
   snapshot: Snapshot;
-  store: Pick<Store, 'dispatch' | 'subscribeHistory'>;
+  store: Pick<Store, 'dispatch' | 'subscribeHistory' | 'notifyHistory'>;
   onBack: () => void;
 }
 
@@ -30,6 +32,8 @@ export function CalendarScreen({ snapshot, store, onBack }: CalendarScreenProps)
   } else if (state.phase === 'break') {
     live = { color: BREAK_DOT_COLOR, time: breakView(state, now).time };
   }
+
+  const [editing, setEditing] = useState<{ entry?: Entry } | null>(null);
 
   const range = viewRange(state.calView, anchor);
   const entries = useRangeEntries(store, range.from.getTime(), addDays(range.to, 1).getTime());
@@ -48,7 +52,7 @@ export function CalendarScreen({ snapshot, store, onBack }: CalendarScreenProps)
         onPrev={() => setAnchor(shiftAnchor(state.calView, anchor, -1))}
         onToday={() => setAnchor(startOfDay(new Date(now)))}
         onNext={() => setAnchor(shiftAnchor(state.calView, anchor, 1))}
-        onAdd={() => undefined}
+        onAdd={() => setEditing({})}
       />
       {state.calView !== 'month' && (
         <TimeGrid
@@ -60,6 +64,17 @@ export function CalendarScreen({ snapshot, store, onBack }: CalendarScreenProps)
           now={now}
           live={liveSpan(state, now)}
           onOpenTimer={onBack}
+          onEdit={(entry) => setEditing({ entry })}
+        />
+      )}
+      {editing && (
+        <EntryDialog
+          entry={editing.entry}
+          viewedDay={state.calView === 'day' ? anchor.getTime() : null}
+          state={state}
+          now={now}
+          store={store}
+          onClose={() => setEditing(null)}
         />
       )}
     </div>
