@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import type { Aggregate } from '../../domain/aggregate';
 import { formatWorkDuration, pluralSession } from '../../domain/format';
-import { summaryBars } from '../../domain/summary';
+import { hasFocusWork, summaryBars } from '../../domain/summary';
 
 interface SummaryProps {
   /** Totals of the visible range, computed by `aggregate` (§13, §15.2). */
@@ -11,7 +11,7 @@ interface SummaryProps {
 /** Summary panel of the calendar: totals and project bars for the visible range (§15.2, §16). */
 export function Summary({ totals }: SummaryProps) {
   const bars = useMemo(() => summaryBars(totals.byProject), [totals.byProject]);
-  const hasSessions = totals.sessions > 0;
+  const hasSessions = hasFocusWork(totals);
   const total = `Razem: ${formatWorkDuration(totals.focusSeconds)} · ${totals.sessions} ${pluralSession(totals.sessions)}`;
 
   return (

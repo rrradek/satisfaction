@@ -1,5 +1,14 @@
 // Project rows of the calendar summary panel (spec §15.2). Pure: no React, no DOM, no clock reads.
-import type { ProjectTotal } from './aggregate';
+import type { Aggregate, ProjectTotal } from './aggregate';
+
+/**
+ * True when the range has any focus work, including the in-range part of entries that started
+ * before the range (§14.1). The empty state „Brak sesji w tym okresie” (§15.2) depends on this,
+ * not on `sessions`, which counts only entries starting in the range.
+ */
+export function hasFocusWork(totals: Pick<Aggregate, 'focusSeconds'>): boolean {
+  return totals.focusSeconds > 0;
+}
 
 export interface SummaryBar {
   key: string;
