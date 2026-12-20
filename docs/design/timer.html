@@ -174,7 +174,7 @@ function frame(st, color = 'blue') {
   /* §4 base colors, break and done variants */
   const c = { bg: '#29292b', panel: '#313134', ink: '#f2f2f3', mute: '#a1a1a7', tick: '#d6d6da', hair: 'rgba(255,255,255,.07)', tool: 'rgba(255,255,255,.06)', bezel: 'rgba(255,255,255,.08)', card: '#2e2e31', seg: 'rgba(0,0,0,.28)', segon: '#4a4a4e', pill: '#313134' };
   if (isBreak) Object.assign(c, { bg: '#48484b', panel: '#525256', card: '#4e4e52', hair: 'rgba(255,255,255,.09)', segon: '#626267', pill: '#525256' });
-  if (isDone) Object.assign(c, { bg: pc, ink: on, mute: rgba(on, .75), tick: on, panel: rgba(on, .12), hair: rgba(on, .18), tool: rgba(on, .14), bezel: rgba(on, .16), card: rgba(on, .1), seg: rgba(on, .12), segon: rgba(on, .2), pill: rgba(on, .12) });
+  if (isDone) Object.assign(c, { bg: pc, ink: on, mute: rgba(on, .75), tick: on, panel: rgba('#ffffff', .12), hair: rgba('#ffffff', .18), tool: rgba('#ffffff', .14), bezel: rgba('#ffffff', .16), card: rgba('#ffffff', .1), seg: rgba('#ffffff', .12), segon: rgba('#ffffff', .2), pill: rgba('#ffffff', .12) });
 
   let min = 45, dialCol = pc, hand = true, full = false, ovMin = 0, time = '45:00';
   let title = 'Jaki jest twój cel?', cta = 'Rozpocznij sesję', rs = '10:44', re = '11:29', split = true, end = v === 'endedit' ? 'edit' : 'btn';

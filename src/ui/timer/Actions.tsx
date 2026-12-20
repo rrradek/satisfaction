@@ -1,4 +1,5 @@
 import type { Ref } from 'react';
+import { colorOn } from '../../domain/format';
 import type { Phase } from '../../domain/state';
 
 interface ActionsProps {
@@ -45,7 +46,11 @@ export function Actions({
 }: ActionsProps) {
   const mainClass = `cta cta-${phase}`;
   const mainStyle =
-    phase === 'idle' || phase === 'run' ? { background: color } : phase === 'done' ? { color } : undefined;
+    phase === 'idle' || phase === 'run'
+      ? { background: color, color: colorOn(color) }
+      : phase === 'done'
+        ? { background: colorOn(color), color }
+        : undefined;
   return (
     <div className="actions">
       <button ref={mainRef} type="button" className={mainClass} style={mainStyle} onClick={onMain}>
