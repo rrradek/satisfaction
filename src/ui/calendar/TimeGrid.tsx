@@ -1,11 +1,20 @@
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { ProjectRef } from '../../domain/aggregate';
-import { hourPx, layoutDays } from '../../domain/calendarLayout';
+import {
+  hourPx,
+  initialScrollTop,
+  layoutDay,
+  layoutDays,
+  nowTop,
+  type LiveSpan,
+} from '../../domain/calendarLayout';
 import { viewRange } from '../../domain/calendarRange';
 import type { Entry } from '../../domain/entry';
-import { formatWeekdayHeader } from '../../domain/format';
+import { formatTimeOfDay, formatWeekdayHeader } from '../../domain/format';
 import type { CalView } from '../../domain/state';
 import { EntryBlock } from './EntryBlock';
+import { LiveBlock } from './LiveBlock';
+import { NowLine } from './NowLine';
 
 interface TimeGridProps {
   view: Exclude<CalView, 'month'>;
@@ -14,6 +23,12 @@ interface TimeGridProps {
   projects: readonly ProjectRef[];
   /** Start of the local day containing "now" (ms epoch), for highlighting today. */
   todayStart: number;
+  /** Current time (ms epoch); drives the "now" line. */
+  now: number;
+  /** Running session or break, if any. */
+  live: LiveSpan | null;
+  /** Opens the timer view (click on a running block). */
+  onOpenTimer: () => void;
 }
 
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
@@ -22,8 +37,17 @@ function hourLabel(h: number): string {
   return `${String(h).padStart(2, '0')}:00`;
 }
 
-/** Day and week grid: hour axis, hour lines, day headers and entry blocks (§15.2). */
-export function TimeGrid({ view, anchor, entries, projects, todayStart }: TimeGridProps) {
+/** Day and week grid: hour axis, hour lines, day headers, entry blocks and the "now" line (§15.2). */
+export function TimeGrid({
+  view,
+  anchor,
+  entries,
+  projects,
+  todayStart,
+  now,
+  live,
+  onOpenTimer,
+}: TimeGridProps) {
   const pxPerHour = hourPx(view);
   const dayCount = view === 'day' ? 1 : 7;
   const firstDay = viewRange(view, anchor).from;
@@ -32,6 +56,7 @@ export function TimeGrid({ view, anchor, entries, projects, todayStart }: TimeGr
     () => layoutDays(entries, new Date(firstMs), dayCount, pxPerHour, projects),
     [entries, firstMs, dayCount, pxPerHour, projects],
   );
+  const todayInRange = columns.some((c) => c.day.getTime() === todayStart);
 
   const bodyRef = useRef<HTMLDivElement>(null);
   const [columnWidth, setColumnWidth] = useState(Number.POSITIVE_INFINITY);
@@ -44,6 +69,16 @@ export function TimeGrid({ view, anchor, entries, projects, todayStart }: TimeGr
     measure();
     return () => observer.disconnect();
   }, [dayCount, firstMs]);
+
+  // Initial scroll (§15.2): when the view or range changes, and when the first entry moves earlier.
+  // The time of opening is used so the ticking clock does not re-scroll the page.
+  const [openedAt] = useState(now);
+  const scrollTop = initialScrollTop(columns, todayStart, openedAt, pxPerHour);
+  useLayoutEffect(() => {
+    if (typeof window.scrollTo !== 'function') return;
+    const bodyTop = (bodyRef.current?.getBoundingClientRect().top ?? 0) + window.scrollY;
+    window.scrollTo({ top: bodyTop + scrollTop });
+  }, [view, firstMs, scrollTop]);
 
   const style = { '--hour-px': `${pxPerHour}px`, '--day-count': dayCount } as CSSProperties;
 
@@ -68,6 +103,11 @@ export function TimeGrid({ view, anchor, entries, projects, todayStart }: TimeGr
                 {hourLabel(h)}
               </div>
             ))}
+            {todayInRange && (
+              <div className="cal-now-label" style={{ top: nowTop(now, todayStart, pxPerHour) }}>
+                {formatTimeOfDay(now)}
+              </div>
+            )}
           </div>
           {columns.map(({ day, blocks }) => (
             <div
@@ -81,6 +121,19 @@ export function TimeGrid({ view, anchor, entries, projects, todayStart }: TimeGr
                   columnWidth={columnWidth}
                 />
               ))}
+              {live && (
+                <LiveBlock
+                  span={live}
+                  block={layoutDay([live.entry], day, pxPerHour, projects)[0]}
+                  day={day}
+                  pxPerHour={pxPerHour}
+                  columnWidth={columnWidth}
+                  onOpen={onOpenTimer}
+                />
+              )}
+              {day.getTime() === todayStart && (
+                <NowLine top={nowTop(now, todayStart, pxPerHour)} />
+              )}
             </div>
           ))}
         </div>

@@ -184,6 +184,46 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Now line and running block (spec §15.2) */
+.cal-now-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  margin-top: -1px;
+  background: #e5484d;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.cal-now-label {
+  position: absolute;
+  right: var(--space-2);
+  transform: translateY(-50%);
+  padding: 0 4px;
+  border-radius: 4px;
+  background: #e5484d;
+  color: #fff;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  z-index: 2;
+}
+
+.cal-block-live,
+.cal-stripe {
+  cursor: pointer;
+}
+
+.cal-stripe {
+  --stripe-color: #5a5a5f;
+  position: absolute;
+  left: 1px;
+  right: 1px;
+  border-radius: 6px;
+  opacity: 0.45;
+  background: repeating-linear-gradient(135deg, var(--stripe-color) 0 6px, transparent 6px 12px);
+}
+
 /* Columns narrower than 100 px hide the duration and the break length (§15.2). */
 @container (max-width: 99.99px) {
   .cal-block-duration,
