@@ -37,6 +37,8 @@ interface TimerScreenProps {
   onUserGesture?: () => void;
   /** „Odsłuchaj dźwięk misy” in the bell popover (§10). */
   onPreviewBowl?: () => void;
+  /** Opens the calendar (§15.1). */
+  onOpenCalendar?: () => void;
 }
 
 interface ErrorLine {
@@ -44,7 +46,7 @@ interface ErrorLine {
 }
 
 /** Timer screen for all four phases (§5, §7, §9, §11, §12). */
-export function TimerScreen({ snapshot, store, onUserGesture, onPreviewBowl }: TimerScreenProps) {
+export function TimerScreen({ snapshot, store, onUserGesture, onPreviewBowl, onOpenCalendar }: TimerScreenProps) {
   const { state, now, notice } = snapshot;
   const { phase } = state;
   const running = phase === 'run';
@@ -183,6 +185,7 @@ export function TimerScreen({ snapshot, store, onUserGesture, onPreviewBowl }: T
           onUserGesture?.();
           store.dispatch({ type: 'startBreak' });
         }}
+        onOpenCalendar={() => onOpenCalendar?.()}
         dots={<Dots entries={todayEntries} projects={state.projects} now={now} done={done} onColor={onColor} />}
       />
       <h1 className="timer-title">{title}</h1>

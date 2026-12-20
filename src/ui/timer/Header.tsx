@@ -11,6 +11,8 @@ interface HeaderProps {
   /** Whether the cup button is shown (only in `idle`, §5). */
   showBreakButton: boolean;
   onBreakNow: () => void;
+  /** Opens the calendar (§5, §15.1). */
+  onOpenCalendar: () => void;
   /** Session dots in the middle column (§5, §13). */
   dots: ReactNode;
 }
@@ -33,6 +35,7 @@ export function Header({
   onReminderPreview,
   showBreakButton,
   onBreakNow,
+  onOpenCalendar,
   dots,
 }: HeaderProps) {
   const [open, setOpen] = useState(false);
@@ -85,6 +88,18 @@ export function Header({
             </svg>
           </button>
         ) : null}
+        <button
+          type="button"
+          className="icon-button"
+          aria-label="Kalendarz"
+          title="Kalendarz"
+          onClick={onOpenCalendar}
+        >
+          <svg {...SVG_PROPS}>
+            <rect x="4" y="5.5" width="16" height="14" rx="2.5" />
+            <path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" />
+          </svg>
+        </button>
       </span>
     </header>
   );
