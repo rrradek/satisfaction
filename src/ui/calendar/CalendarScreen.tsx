@@ -93,7 +93,7 @@ export function CalendarScreen({ snapshot, store, onBack }: CalendarScreenProps)
             onEdit={(entry) => setEditing({ entry })}
           />
         )}
-        <Summary totals={totals} />
+        <Summary totals={totals} state={state} now={now} store={store} />
       </div>
       {editing && (
         <EntryDialog
