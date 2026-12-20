@@ -231,3 +231,113 @@
     display: none;
   }
 }
+
+/* Grid and summary side by side; the summary goes above the grid below 900 px (§15.2) */
+.cal-body {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+  margin-top: var(--space-3);
+}
+
+.cal-body > .cal-grid-scroll {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-top: 0;
+}
+
+/* Summary panel (spec §15.2) */
+.cal-summary {
+  flex: 0 0 260px;
+  padding: var(--space-3) var(--space-4);
+  border-radius: 12px;
+  background: var(--color-surface);
+  font-size: 14px;
+}
+
+.cal-summary p {
+  margin: 0;
+}
+
+.cal-summary-total {
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-summary-projects {
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cal-summary-project + .cal-summary-project {
+  margin-top: var(--space-3);
+}
+
+.cal-summary-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.cal-summary-dot {
+  flex: 0 0 auto;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.cal-summary-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.cal-summary-time {
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-secondary);
+}
+
+.cal-summary-track {
+  height: 6px;
+  margin-top: var(--space-1);
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.cal-summary-bar {
+  height: 100%;
+  border-radius: 3px;
+}
+
+.cal-summary-empty,
+.cal-summary-breaks {
+  color: var(--color-text-secondary);
+}
+
+.cal-summary-breaks {
+  margin-top: var(--space-3);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 899.98px) {
+  .cal-body {
+    flex-direction: column;
+  }
+
+  .cal-body > .cal-grid-scroll {
+    width: 100%;
+  }
+
+  .cal-summary {
+    order: -1;
+    flex: 0 0 auto;
+    width: 100%;
+  }
+}
