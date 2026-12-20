@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="76 76 360 360">
+  <clipPath id="r"><rect x="76" y="76" width="360" height="360" rx="81"/></clipPath>
+  <g clip-path="url(#r)">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5d55f2"/>
+      <stop offset="1" stop-color="#4338d6"/>
+    </linearGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="16"/>
+    </filter>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <path d="M303 177A54 54 0 1 0 256 256A54 54 0 1 1 209 335" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="60" stroke-linecap="round" filter="url(#glow)"/>
+  <path d="M303 177A54 54 0 1 0 256 256A54 54 0 1 1 209 335" fill="none" stroke="#fff" stroke-width="52" stroke-linecap="round"/>
+  </g>
+</svg>
