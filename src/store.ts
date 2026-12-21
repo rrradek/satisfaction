@@ -256,6 +256,6 @@ export const store: Store = createStore(
     runEffects: createEffectRunner(getDb),
     newId: () => crypto.randomUUID(),
     getDb,
-    sessionLog: { sync: sessionSync, appVersion: __BUILD_DATE__ },
+    sessionLog: { sync: sessionSync, appVersion: __APP_VERSION__ },
   },
 );
