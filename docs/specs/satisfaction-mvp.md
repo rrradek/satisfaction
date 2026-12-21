@@ -167,6 +167,7 @@ Jedyna specyfikacja aplikacji. Sekcje 3–13 opisują timer. Ich źródłem jest
   - przepracowany czas = długość sesji − pozostały czas;
   - przy przekroczeniu każdej kolejnej wielokrotności odstępu (10, 20, 30 min…) gra dźwięk, ale tylko jeśli od tej wielokrotności minęło mniej niż 60 s (bez zaległych dzwonków po uśpieniu) i do końca sesji zostały co najmniej 2 min;
   - licznik przypomnień zeruje się przy starcie sesji.
+- **[nowe]** Mignięcie krawędzi (issue #84): razem z każdym dźwiękiem misy krawędź okna na całym obwodzie dwa razy delikatnie miga w kolorze bieżącego projektu (cienka ramka, razem ok. 2 s). Obowiązują te same reguły co dla dźwięku, więc kto zmienia logikę przypomnień, zmienia też mignięcie. Mignięcie może się rozjechać z dźwiękiem o ok. 2 s. Mignięcie, którego czas już minął (np. okno było ukryte), nie jest pokazywane. Nie ma go przy odsłuchu dźwięku misy ani przy dzwonku końca sesji i przerwy. Ramka nie blokuje kliknięć i nie zasłania żadnej kontrolki. Przy `prefers-reduced-motion` obowiązuje §4.
 - Dźwięk misy: cztery sinusy grane razem, start z narastaniem liniowym 0,06 s do szczytu 0,16 × amplituda, potem wykładnicze wygaszanie:
   - 392 Hz, amplituda 1, wygaszanie 4,2 s;
   - 394,6 Hz, amplituda 0,7, wygaszanie 4,2 s (razem z poprzednim daje powolne falowanie);
