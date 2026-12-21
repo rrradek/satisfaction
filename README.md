@@ -12,7 +12,8 @@ Work is driven from the [Satisfaction project board](https://github.com/users/rr
 | **Todo** | Ordered by the product owner. The dispatcher starts these when their dependencies are closed. |
 | **Agent working** | The builder agent (or the fixer) is working on the issue. |
 | **Code review** | A PR is open; CI and the reviewer agent are checking it. |
-| **Needs you** | Ready to merge, or the agents stopped and need a human decision. |
+| **Needs you** | The agents stopped and need a human decision: a question, a failure or the round limit. |
+| **Ready to merge** | Clean PR: the reviewer found no blockers and all checks pass. Waiting for the product owner to merge. |
 | **Done** | Issue closed (the PR was merged). |
 
 Flow: the **dispatcher** (`dispatcher.yml`, when an issue is closed or an agent run finishes, on a schedule, or by hand) labels a Todo issue `agent:build` → the **builder** (`claude-build.yml`) implements it on `agent/issue-<N>-…`, opens the PR and links it at the top of the issue → **CI** (`ci.yml`) runs typecheck, lint, tests, build and the forbidden-path guard → the **reviewer** (`claude-review.yml`, Opus) comments and gives a verdict → on blockers it asks the **fixer** (`claude.yml`) with an `@claude` comment, up to `MAX_ROUNDS` times → the product owner merges.
@@ -47,7 +48,7 @@ Settings → Secrets and variables → Actions → Variables.
 1. Check that `AGENTS_ENABLED` is `true`.
 2. Move 2–3 cards from **Backlog** to **Todo**. Pick issues whose `Depends on` issues are closed; others wait in Todo until they are.
 3. Start it now: Actions → **Dispatcher** → Run workflow. Moving a card fires no event the workflows can receive, so otherwise the cards wait for the next dispatcher run (an issue closed, an agent run finished, or the schedule). After the first batch the chain moves on by itself: each merge closes an issue and runs the dispatcher.
-4. Review each PR that lands in **Needs you** and merge it. The card moves to **Done** and the next issues in the chain become available.
+4. Review each PR that lands in **Ready to merge** and merge it. The card moves to **Done** and the next issues in the chain become available. Cards in **Needs you** need your decision first.
 
 To restart an issue that is in **Needs you** (failed, a question, round limit): answer or fix what is needed, then move its card out of Todo and back to **Todo**. To ask the fixer for a change yourself, write a PR comment that starts with `@claude` (it does not count as a review round).
 
