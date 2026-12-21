@@ -559,7 +559,7 @@ Satisfaction dopisuje każdą sesję i przerwę z timera do wspólnej tabeli `pu
 
 - Rekord do wysłania trafia najpierw do kolejki w `localStorage` pod kluczem `satisfaction.sync.v1` (lista rekordów i czas ostatniego udanego zapisu).
 - Wysyłka po kolei, najstarszy pierwszy. Po udanym zapisie rekord znika z kolejki. Przy błędzie (brak sieci, błąd HTTP) zostaje i jest ponawiany: przy starcie aplikacji, po każdym nowym rekordzie i co 60 s, gdy aplikacja jest otwarta.
-- Zapis jest idempotentny: `POST /rest/v1/focus_sessions?on_conflict=client_id` z nagłówkiem `Prefer: resolution=ignore-duplicates,return=minimal`. Ponowna wysyłka nie tworzy duplikatu.
+- Zapis jest idempotentny: zwykły `POST /rest/v1/focus_sessions` z nagłówkiem `Prefer: return=minimal`, bez `on_conflict` (wymagałby prawa do odczytu tabeli, którego klucz publiczny nie ma). Odpowiedź 201 oznacza zapis. Odpowiedź 409 (duplikat `client_id`) oznacza, że wiersz już jest w bazie, więc też usuwa rekord z kolejki. Każdy inny błąd zostawia rekord w kolejce.
 - Service worker nie przechwytuje ani nie zapisuje w cache zapytań do Supabase.
 
 ### 24.3 Wpis → wiersz
