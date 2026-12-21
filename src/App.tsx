@@ -1,11 +1,12 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { audio } from './audio/scheduler';
 import { audioPlan } from './domain/audioPlan';
-import { formatCountdown } from './domain/format';
+import { colorOn, formatCountdown } from './domain/format';
 import { breakView, doneView } from './domain/phaseText';
 import { remainingMs } from './domain/timerMachine';
 import { store } from './store';
 import { CalendarScreen } from './ui/calendar/CalendarScreen';
+import { VersionLabel } from './ui/VersionLabel';
 import { TimerScreen } from './ui/timer/TimerScreen';
 
 const DEFAULT_TITLE = 'Satisfaction';
@@ -52,15 +53,23 @@ export default function App() {
   }, [background]);
 
   if (screen === 'calendar') {
-    return <CalendarScreen snapshot={snapshot} store={store} onBack={() => setScreen('timer')} />;
+    return (
+      <>
+        <CalendarScreen snapshot={snapshot} store={store} onBack={() => setScreen('timer')} />
+        <VersionLabel />
+      </>
+    );
   }
 
   return (
-    <main className="app-column">
-      <TimerScreen snapshot={snapshot} store={store} onUserGesture={audio.unlock}
-        onPreviewBowl={() => audio.preview('bowl')}
-        onOpenCalendar={() => setScreen('calendar')}
-      />
-    </main>
+    <>
+      <main className="app-column">
+        <TimerScreen snapshot={snapshot} store={store} onUserGesture={audio.unlock}
+          onPreviewBowl={() => audio.preview('bowl')}
+          onOpenCalendar={() => setScreen('calendar')}
+        />
+      </main>
+      <VersionLabel color={phase === 'done' && project ? colorOn(project.color) : undefined} />
+    </>
   );
 }
