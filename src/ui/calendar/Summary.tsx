@@ -5,6 +5,7 @@ import { hasFocusWork, summaryBars } from '../../domain/summary';
 import type { AppState } from '../../domain/state';
 import type { Store } from '../../store';
 import { BackupControls } from './BackupControls';
+import { SyncStatus } from './SyncStatus';
 
 interface SummaryProps {
   /** Totals of the visible range, computed by `aggregate` (§13, §15.2). */
@@ -47,6 +48,7 @@ export function Summary({ totals, state, now, store }: SummaryProps) {
         <p className="cal-summary-breaks">Przerwy: {formatWorkDuration(totals.breakSeconds)}</p>
       )}
       <BackupControls state={state} now={now} store={store} />
+      <SyncStatus />
     </aside>
   );
 }

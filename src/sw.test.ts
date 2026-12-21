@@ -250,4 +250,12 @@ describe('service worker', () => {
     expect(await sw.request('/font.woff2', { origin: 'https://cdn.example' })).toBeNull();
     expect(await sw.request('/', { method: 'POST' })).toBeNull();
   });
+
+  it('never intercepts or caches Supabase requests (spec §24.2)', async () => {
+    const supabase = 'https://project.supabase.co';
+    const path = '/rest/v1/focus_sessions';
+    expect(await sw.request(path, { origin: supabase, method: 'POST' })).toBeNull();
+    expect(await sw.request(path, { origin: supabase })).toBeNull();
+    expect(sw.caches.urls().some((u) => u.includes('supabase'))).toBe(false);
+  });
 });

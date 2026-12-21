@@ -1,8 +1,12 @@
 import { AUTO_SAVE_TEXT, SAVE_ERROR_TEXT, createEffectRunner, type EffectRunner } from './effects';
 import { reduce, type Action, type AppState } from './domain/state';
+import { logIntentFor, rowForIntent, type LogIntent } from './domain/sessionLog';
 import { timerMachine, type IdGenerator, type TimerAction } from './domain/timerMachine';
 import { loadState, saveState } from './storage/appState';
 import { openEntriesDb, type EntriesDb } from './storage/entriesDb';
+import { loadSyncQueue, saveSyncQueue } from './storage/syncQueue';
+import { createSessionSync, type SessionSync } from './sync/sessionSync';
+import { readSupabaseConfig } from './sync/supabase';
 
 /** Message for the error line, shown for `NOTICE_VISIBLE_MS` after `at`. */
 export interface Notice {
@@ -36,6 +40,8 @@ export interface StoreDeps {
   newId: IdGenerator;
   /** Opens the history database; used to snapshot a project before it is deleted (§14.3). */
   getDb?: () => Promise<EntriesDb>;
+  /** Log of finished sessions to Radek Lab (§24); leave out to switch it off. */
+  sessionLog?: { sync: SessionSync; appVersion: string };
 }
 
 export const TICK_MS = 250;
@@ -107,6 +113,27 @@ export function createStore(
     }
   };
 
+  /** Queues the log row for an entry that just became final (§24.4). */
+  const logEntry = (intent: LogIntent, runStart: number | null): void => {
+    const log = deps?.sessionLog;
+    if (!log) return;
+    if (intent.entry !== null) {
+      const row = rowForIntent(intent, intent.entry, log.appVersion);
+      if (row !== null) log.sync.enqueue(row);
+      return;
+    }
+    if (runStart === null || !deps?.getDb) return;
+    void deps
+      .getDb()
+      .then((db) => db.getInRange(runStart, runStart + 1))
+      .then((found) => {
+        const entry = found.find((e) => e.id === intent.entryId);
+        const row = rowForIntent(intent, entry, log.appVersion);
+        if (row !== null) log.sync.enqueue(row);
+      })
+      .catch(() => undefined);
+  };
+
   const dispatch = (action: StoreAction): void => {
     const now = clock();
     const previous = snapshot.state;
@@ -145,6 +172,8 @@ export function createStore(
       return;
     }
     snapshot = { ...snapshot, state, now };
+    const intent = deps?.sessionLog ? logIntentFor(previous, state, action, effects) : null;
+    if (intent !== null) logEntry(intent, previous.runStart);
     const autoSaved = previous.phase === 'run' && state.phase === 'idle' && action.type !== 'abort';
     if (autoSaved) snapshot = { ...snapshot, notice: { text: AUTO_SAVE_TEXT, at: now } };
     else if (action.type === 'start') snapshot = { ...snapshot, notice: null };
@@ -176,6 +205,7 @@ export function createStore(
     dispatch,
     start() {
       if (timer !== undefined) return;
+      deps?.sessionLog?.sync.start();
       // Catch up right away: a session may have ended while the app was closed (§3).
       dispatch({ type: 'tick' });
       timer = setInterval(() => {
@@ -186,6 +216,7 @@ export function createStore(
     stop() {
       if (timer !== undefined) clearInterval(timer);
       timer = undefined;
+      deps?.sessionLog?.sync.stop();
     },
   };
 }
@@ -200,11 +231,29 @@ export function getDb(): ReturnType<typeof openEntriesDb> {
   return dbPromise;
 }
 
+/** Log of finished sessions; off when the Supabase build variables are missing (§24.1). */
+export const sessionSync: SessionSync = createSessionSync({
+  config: readSupabaseConfig({
+    VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL,
+    VITE_SUPABASE_ANON_KEY: import.meta.env.VITE_SUPABASE_ANON_KEY,
+  }),
+  load: () => loadSyncQueue(),
+  save: (queue) => {
+    saveSyncQueue(queue);
+  },
+  clock: () => Date.now(),
+});
+
 export const store: Store = createStore(
   loadState(),
   () => Date.now(),
   (s) => {
     saveState(s);
   },
-  { runEffects: createEffectRunner(getDb), newId: () => crypto.randomUUID(), getDb },
+  {
+    runEffects: createEffectRunner(getDb),
+    newId: () => crypto.randomUUID(),
+    getDb,
+    sessionLog: { sync: sessionSync, appVersion: __BUILD_DATE__ },
+  },
 );

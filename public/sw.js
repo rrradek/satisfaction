@@ -129,6 +129,7 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
+  // Other origins (fonts aside, in practice Supabase, spec §24.2) are never intercepted or cached.
   if (url.origin !== self.location.origin) return;
 
   if (request.mode === 'navigate') {
