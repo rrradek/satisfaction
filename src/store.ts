@@ -125,9 +125,11 @@ export function createStore(
     if (runStart === null || !deps?.getDb) return;
     void deps
       .getDb()
-      .then((db) => db.getInRange(runStart, runStart + 1))
+      // A `done` entry whose start was edited in the calendar is not found, so no row is
+      // logged for it (calendar edits are out of scope, spec §24.5).
+      .then((db) => db.findTimerEntryByStart(runStart))
       .then((found) => {
-        const entry = found.find((e) => e.id === intent.entryId);
+        const entry = found?.id === intent.entryId ? found : undefined;
         const row = rowForIntent(intent, entry, log.appVersion);
         if (row !== null) log.sync.enqueue(row);
       })

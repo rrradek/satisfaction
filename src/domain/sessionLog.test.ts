@@ -130,6 +130,16 @@ describe('log intent per §24.4', () => {
     expect(out.rows[0]).toMatchObject({ kind: 'focus', outcome: 'continued', planned_s: 1500 });
   });
 
+  it('a session paused and resumed before reaching zero → continued', () => {
+    const paused = timerMachine(run(), { type: 'pause' }, T0 + 5 * MIN, newId).state;
+    const resumed = timerMachine(paused, { type: 'resume' }, T0 + 8 * MIN, newId).state;
+    const done = timerMachine(resumed, { type: 'tick' }, T0 + 28 * MIN, newId);
+    const stored = done.effects.addEntry as Entry;
+    expect(stored.pausedMs).toBe(3 * MIN);
+    const out = logged(done.state, { type: 'skipBreak' }, T0 + 29 * MIN, [stored]);
+    expect(out.rows[0]).toMatchObject({ outcome: 'continued', planned_s: 1500 });
+  });
+
   it('also when the break is skipped', () => {
     const done = timerMachine(run(), { type: 'tick' }, T0 + 25 * MIN, newId);
     const out = logged(done.state, { type: 'skipBreak' }, T0 + 26 * MIN, [done.effects.addEntry as Entry]);
