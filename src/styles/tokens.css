@@ -20,6 +20,7 @@
 
   /* Misc */
   --color-error: #ffb1b4;
+  --color-version: #a1a1a7;
 
   /* Project palette (8 colors) */
   --project-indigo: #4f46e5;
@@ -123,4 +124,17 @@ button,
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* App version in the bottom-left corner */
+.version-label {
+  position: fixed;
+  left: var(--space-2);
+  bottom: var(--space-2);
+  z-index: 1;
+  font-size: 11px;
+  line-height: 1;
+  color: var(--color-version);
+  pointer-events: none;
+  user-select: none;
 }
