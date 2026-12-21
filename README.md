@@ -47,14 +47,14 @@ Settings → Secrets and variables → Actions → Variables.
 
 1. Check that `AGENTS_ENABLED` is `true`.
 2. Move 2–3 cards from **Backlog** to **Todo**. Pick issues whose `Depends on` issues are closed; others wait in Todo until they are.
-3. Start it now: Actions → **Dispatcher** → Run workflow. Moving a card fires no event the workflows can receive, so otherwise the cards wait for the next dispatcher run (an issue closed, an agent run finished, or the schedule). After the first batch the chain moves on by itself: each merge closes an issue and runs the dispatcher.
+3. Optional, to start now: Actions → **Dispatcher** → Run workflow. Moving a card fires no event the workflows can receive, so otherwise the cards wait for the next dispatcher run: an issue closed, an agent run finished, or the **Dispatcher keeper** at :05 and :35 of every hour (at most 30 minutes). After the first batch the chain moves on by itself: each merge closes an issue and runs the dispatcher.
 4. Review each PR that lands in **Ready to merge** and merge it. The card moves to **Done** and the next issues in the chain become available. Cards in **Needs you** need your decision first.
 
 To restart an issue that is in **Needs you** (failed, a question, round limit): answer or fix what is needed, then move its card out of Todo and back to **Todo**. To ask the fixer for a change yourself, write a PR comment that starts with `@claude` (it does not count as a review round).
 
 ### Known limitations
 
-- GitHub's schedule is best effort: runs can be late by many minutes or skipped altogether, so the dispatcher does not rely on it. Without an issue closed or an agent run finished, new Todo cards and retries after the 30-minute cooldown wait for the schedule or a manual run.
+- GitHub's schedule is best effort: runs can be late by hours or skipped altogether (in practice 3–4 runs a day instead of 96), so the dispatcher does not rely on it. **Dispatcher keeper** (`dispatcher-keeper.yml`) is one long job that sleeps until :05 and :35 of every hour, runs the dispatcher, and after almost 6 hours starts its own next copy; its hourly schedule restarts the chain if it breaks. Start it once by hand (Actions → **Dispatcher keeper** → Run workflow). It keeps one runner busy all the time, which is free only in a public repository. Cancelling a keeper run stops the chain until the schedule revives it; to stop it for good, disable the workflow.
 - GitHub disables scheduled workflows in a public repository after 60 days without activity; re-enable **Dispatcher** in the Actions tab.
 - `PROJECT_TOKEN` is a classic personal access token (`repo`, `project`, `read:org`, `read:discussion`) that expires after 90 days. Renew it and update the secret, or the board and the agent chain stop working.
 - PRs, `@claude` fix requests and fix pushes appear under the product owner's account, because they use `PROJECT_TOKEN`: events made with `GITHUB_TOKEN` do not start other workflows, and the Claude app token is revoked when the agent step ends.

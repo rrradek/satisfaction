@@ -1,0 +1,61 @@
+# Dispatcher keeper: runs the dispatcher at fixed minutes of every hour (SLOTS, UTC
+# minutes, the same in Polish time), because GitHub's schedule fires only every few hours.
+# One job sleeps between slots for almost 6 hours (the job limit), then starts its own
+# next copy. Free only because the repository is public (unlimited Actions minutes).
+# Start it once: Actions → Dispatcher keeper → Run workflow. The hourly schedule restarts
+# the chain if it ever breaks. To stop: set AGENTS_ENABLED to false (or disable this
+# workflow); cancelling a run by hand also ends the chain until the schedule revives it.
+# GITHUB_TOKEN is enough: workflow_dispatch events made with it do start workflows.
+name: Dispatcher keeper
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 * * * *"
+
+permissions:
+  actions: write
+
+# At most one keeper runs; a newer pending one replaces an older pending one.
+concurrency:
+  group: dispatcher-keeper
+  cancel-in-progress: false
+
+jobs:
+  keep:
+    if: vars.AGENTS_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      SLOTS: "5 35"
+      RUN_FOR_MIN: "345"
+    steps:
+      - name: Run the dispatcher at every slot
+        run: |
+          set -uo pipefail
+          # Next slot time (epoch s) strictly after $1.
+          next_slot() {
+            local hour=$(( $1 / 3600 * 3600 )) best="" t m
+            for m in $SLOTS; do
+              t=$(( hour + m * 60 ))
+              [ "$t" -gt "$1" ] || t=$(( t + 3600 ))
+              [ -z "$best" ] || [ "$t" -lt "$best" ] && best=$t
+            done
+            echo "$best"
+          }
+          end=$(( $(date +%s) + RUN_FOR_MIN * 60 ))
+          while :; do
+            now=$(date +%s)
+            t=$(next_slot "$now")
+            [ "$t" -le "$end" ] || break
+            echo "Next dispatcher run at $(date -u -d "@$t" +%H:%M) UTC"
+            sleep $(( t - now ))
+            gh workflow run dispatcher.yml || echo "::warning::could not start the dispatcher"
+          done
+
+      - name: Start the next keeper
+        # Not on cancel: cancelling by hand stops the chain.
+        if: success() || failure()
+        run: gh workflow run dispatcher-keeper.yml
