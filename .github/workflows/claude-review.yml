@@ -1,6 +1,6 @@
 # Reviewer agent (always Opus): reviews an agent PR against the issue's acceptance
 # criteria, the spec and CLAUDE.md, then decides:
-#   CLEAN                                   → card "Needs you", "Ready to merge"
+#   CLEAN                                   → card "Ready to merge"
 #   BLOCKERS, FIX_LOOP_ENABLED, rounds left → next round-N label, "@claude" fix request, card "Agent working"
 #   BLOCKERS otherwise                      → needs-human, card "Needs you"
 # Only PRs from agent/* branches; skips drafts and PRs labeled spec or needs-human.
@@ -190,7 +190,7 @@ jobs:
 
           if [ "$verdict" = "CLEAN" ]; then
             say "✅ **Ready to merge.** The reviewer found no blockers and all checks pass. Have a look and merge."
-            card "Needs you"
+            card "Ready to merge"
             exit 0
           fi
 
