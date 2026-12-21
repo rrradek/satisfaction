@@ -555,6 +555,28 @@
   }
 }
 
+/* Edge frame flashing twice in the project color with the reminder bowl (spec §10).
+   The global prefers-reduced-motion rule in tokens.css shortens it (spec §4). */
+.reminder-flash {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  box-shadow: inset 0 0 0 var(--reminder-flash-width) var(--reminder-flash-color);
+  opacity: 0;
+  pointer-events: none;
+  animation: reminder-flash var(--reminder-flash-duration) ease-in-out var(--reminder-flash-count);
+}
+
+@keyframes reminder-flash {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  50% {
+    opacity: var(--reminder-flash-opacity);
+  }
+}
+
 /* Focus reminder bell and popover (spec §10) */
 .icon-button-dim {
   opacity: 0.45;

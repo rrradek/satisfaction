@@ -10,6 +10,12 @@
   --color-text-secondary: #a1a1a7;
   --color-dial-ticks: #d6d6da;
 
+  /* Reminder edge flash (spec §10): two soft pulses, about 2 s in total */
+  --reminder-flash-width: 5px;
+  --reminder-flash-duration: 1s;
+  --reminder-flash-count: 2;
+  --reminder-flash-opacity: 0.55;
+
   /* Break phase */
   --color-break-bg: #48484b;
   --color-break-surface: #525256;
