@@ -6,3 +6,4 @@ coverage/
 *.tsbuildinfo
 *.local
 .claude/launch.json
+.vercel
