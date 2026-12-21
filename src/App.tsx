@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { audio } from './audio/scheduler';
 import { audioPlan } from './domain/audioPlan';
-import { formatCountdown } from './domain/format';
+import { colorOn, formatCountdown } from './domain/format';
 import { breakView, doneView } from './domain/phaseText';
 import { remainingMs } from './domain/timerMachine';
 import { store } from './store';
@@ -69,7 +69,7 @@ export default function App() {
           onOpenCalendar={() => setScreen('calendar')}
         />
       </main>
-      <VersionLabel />
+      <VersionLabel color={phase === 'done' && project ? colorOn(project.color) : undefined} />
     </>
   );
 }
