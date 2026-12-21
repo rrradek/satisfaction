@@ -15,6 +15,7 @@ import { Dots } from './Dots';
 import { Header } from './Header';
 import { ProjectMenu } from './ProjectMenu';
 import { ProjectPill } from './ProjectPill';
+import { ReminderFlash } from './ReminderFlash';
 import { RangeField, RunRange, StatusRange } from './RangeField';
 import { TimeRow } from './TimeRow';
 import { useTodayEntries } from './useTodayEntries';
@@ -175,6 +176,7 @@ export function TimerScreen({ snapshot, store, onUserGesture, onPreviewBowl, onO
   return (
     <div className={`timer timer-${phase}`} style={doneVars}>
       {flashing ? <div className="flash" aria-hidden="true" /> : null}
+      <ReminderFlash state={state} now={now} color={project.color} />
       <Header
         showBell={!done}
         remEvery={state.remEvery}
