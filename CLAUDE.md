@@ -100,6 +100,23 @@ Closes #<N>
 
 `Closes #<N>` must be the first line and must name exactly one issue.
 
+## Versions and changelog
+
+The app has a version, shown in the bottom-left corner. The MVP was **1.0**, logging sessions to Radek Lab
+was **1.1**. The version lives in `package.json` (`"1.1.0"`; the UI drops a trailing `.0`). Every release is
+described in `CHANGELOG.md` (English, newest on top, one `## [x.y] - YYYY-MM-DD` heading per release).
+
+- **When:** every bigger change to the app (a new feature or screen, a visible behaviour change, a data or
+  storage change) is a release. Bug fixes, refactors, tests and docs are not, unless the product owner says so.
+- **Number:** usually the minor (`1.1` → `1.2`), the patch (`1.1.1`) for a small change. A major (`2.0`) only for
+  a really huge change. **The product owner confirms every number.** Whoever writes the issue proposes the
+  number to the product owner first and puts the confirmed number in the issue. Never choose it alone.
+- **What the PR does:** bump `version` in `package.json` and add the entry to the top of `CHANGELOG.md`
+  in the same PR as the change, with the date of the PR. One short bullet per user-visible change.
+- **If the issue names no version** but the change looks like a release: do not guess. Follow "When you are
+  stuck": post a `QUESTION:` with your proposed number and why, and finish with status `question`.
+- Do not touch the version for changes that are not releases.
+
 ## Review fix rounds
 
 A reviewer agent comments on your PR. When a comment starting with `@claude` lists blockers:
