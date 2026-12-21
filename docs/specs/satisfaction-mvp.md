@@ -569,7 +569,7 @@ Satisfaction dopisuje każdą sesję i przerwę z timera do wspólnej tabeli `pu
 |---|---|
 | `client_id` | `'sf-' + entry.id` |
 | `app` | `'satisfaction-web'` |
-| `app_version` | data builda `RRRR-MM-DD` |
+| `app_version` | wersja z `package.json`, np. `1.1.2` |
 | `device` | `'mac'` |
 | `task` | sesja: `intent`, a gdy pusty, nazwa projektu; przerwa: `'Przerwa'` |
 | `tags` | sesja: `{<nazwa projektu>}`; przerwa: `{}` |
