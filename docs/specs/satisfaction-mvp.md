@@ -546,7 +546,7 @@ export function finishRun(state: AppState, now: number): { state: AppState; entr
 
 ## 24. Log sesji do Radek Lab [nowe]
 
-Satisfaction dopisuje każdą sesję i przerwę z timera do wspólnej tabeli `public.focus_sessions` w projekcie Supabase **Radek Lab**, zgodnie z dokumentem „Standard logowania sesji skupienia” w wersji 1.0 (dalej: standard). Dzięki temu łączny czas skupienia można liczyć razem z innymi aplikacjami. To aplikacja na własny użytek: bez kont i logowania. Historia w IndexedDB (§14) zostaje źródłem prawdy dla kalendarza, a log jest jej kopią do wspólnych raportów.
+Satisfaction dopisuje każdą sesję i przerwę z timera do wspólnej tabeli `public.focus_sessions` w projekcie Supabase **Radek Lab**, zgodnie z dokumentem „Standard logowania sesji skupienia” (dalej: standard). Kanoniczna, aktualna wersja standardu, rejestr aplikacji, historia zmian i migracje bazy są w repozytorium [`rrradek/radek-lab-database`](https://github.com/rrradek/radek-lab-database) (plik `focus-sessions-standard.md`, w chwili pisania wersja 1.1). Przy rozbieżności w sprawach bazy wygrywa standard, a w sprawach zachowania Satisfaction ta sekcja. Dzięki temu łączny czas skupienia można liczyć razem z innymi aplikacjami. To aplikacja na własny użytek: bez kont i logowania. Historia w IndexedDB (§14) zostaje źródłem prawdy dla kalendarza, a log jest jej kopią do wspólnych raportów.
 
 ### 24.1 Droga zapisu
 
