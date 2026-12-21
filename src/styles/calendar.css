@@ -321,6 +321,14 @@
   color: var(--color-text-secondary);
 }
 
+.cal-summary-sync {
+  margin-top: var(--space-3);
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  opacity: 0.7;
+  font-variant-numeric: tabular-nums;
+}
+
 .cal-summary-breaks {
   margin-top: var(--space-3);
   font-variant-numeric: tabular-nums;
