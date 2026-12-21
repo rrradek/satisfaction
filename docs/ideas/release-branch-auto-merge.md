@@ -121,10 +121,19 @@ with `PROJECT_TOKEN` after it has checked the gates.
 
 ### 6. Vercel preview of the release branch
 
-Check that the Vercel project (scope `radeks-projects-e1995edd`, never `radek-pro`) builds a
-preview for `release/*` branches and that the branch has a stable preview URL to test on the
-phone. If the project is not connected to Git, the preview has to be deployed by hand or by a
-workflow.
+**Checked 2026-12-21: yes, this already works.** The Vercel project `satisfaction-web` (scope
+`radeks-projects-e1995edd`, never `radek-pro`) is connected to the GitHub repo. Every pushed
+branch gets a preview build, with no branch filter and no `vercel.json`. The push of
+`docs/release-branch-ideas` built a preview within a minute and posted a "Vercel" status on the
+commit. A `release/1.2` branch will get one too.
+
+- **Stable URL per branch:** besides the per-commit URL, each branch gets an alias of the form
+  `satisfaction-web-git-<branch>-radeks-projects-e1995edd.vercel.app`, which follows the
+  latest commit on the branch. Long branch names are shortened with a hash, so take the exact
+  alias from the deployment (`vercel inspect <url>`) or from the Vercel status on the commit.
+- **Login needed:** previews are behind Vercel Deployment Protection (redirect to
+  `vercel.com/sso-api`). To test on the phone, log in to Vercel there, or switch protection
+  off for previews in the project settings. Production on `main` is not affected.
 
 ### 7. Kill switch
 
@@ -142,7 +151,8 @@ merge** and waits for Radek. This is also how we test the new flow on one releas
       **In release**).
 - [ ] Auto-merge step behind `AUTO_MERGE_ENABLED`, only into `release/*`, only when all hard
       checks pass and the reviewer(s) that are switched on say CLEAN.
-- [ ] Check the Vercel preview for `release/*`.
+- [x] Check the Vercel preview for `release/*`: every branch gets one (see problem 6).
+      Left to decide: log in on the phone, or turn off preview protection.
 - [ ] Release PR routine: bump the version, write the changelog from merged PRs, test the
       preview, merge to `main`.
 - [ ] README and CLAUDE.md: describe the flow, the variables and their current values.
