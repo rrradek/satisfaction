@@ -1,6 +1,6 @@
 # Spec: Satisfaction — MVP (V1)
 
-Status: **zakres potwierdzony, decyzje Q1–Q8 rozstrzygnięte (§23)** · 2026-12-08
+Status: **zakres potwierdzony, decyzje Q1–Q9 rozstrzygnięte (§23)** · 2026-12-21
 
 Jedyna specyfikacja aplikacji. Sekcje 3–13 opisują timer. Ich źródłem jest istniejąca, działająca wersja z artefaktu „Pomodoro Focus”, z wpisanymi zmianami dla Satisfaction (oznaczone **[nowe]** albo **[zmiana]**). Teksty interfejsu w cudzysłowach są obowiązujące co do znaku. Kod, nazwy zmiennych i komentarze po angielsku.
 
@@ -20,7 +20,7 @@ Jedyna specyfikacja aplikacji. Sekcje 3–13 opisują timer. Ich źródłem jest
 - **Edycja:** „+” dodaje wpis ręcznie, a kliknięcie bloku otwiera panel (projekt, intencja, start, koniec, Usuń). Bez przeciągania.
 - **Dla kogo:** jeden użytkownik (Radek), jeden Mac.
 - **Sukces:** codziennie używana zamiast artefaktu. Raport tygodnia i miesiąca pokazuje godziny na projekt.
-- **Ograniczenie:** jak najszybciej działająca wersja. Tylko Mac, dane lokalnie, bez konta i serwera, działa offline, da się zainstalować.
+- **Ograniczenie:** jak najszybciej działająca wersja. Tylko Mac, dane lokalnie, bez kont i logowania, działa offline, da się zainstalować. Jedyny wyjątek od „dane lokalnie”: sesje dopisują się do wspólnego logu w Radek Lab (§24).
 
 ## 2. Założenia
 
@@ -366,7 +366,7 @@ Jeśli zapis do IndexedDB się nie uda, w linii błędu pojawia się „Nie uda�
   - zasoby z hashem z `/assets/`: cache-first;
   - nowa wersja przejmuje kontrolę przy następnym uruchomieniu.
 - Po pierwszym załadowaniu aplikacja działa w pełni offline.
-- Żadnych zewnętrznych zapytań: bez fontów z sieci, CDN ani analityki.
+- Żadnych zewnętrznych zapytań: bez fontów z sieci, CDN ani analityki. Jedyny wyjątek to log sesji do Radek Lab (§24); bez sieci aplikacja działa w pełni, a log czeka w kolejce.
 
 ### 17.2 Dźwięki w tle
 
@@ -404,6 +404,8 @@ interface AppState {
 }
 ```
 
+Kolejka logu sesji (§24.2) ma osobny klucz `satisfaction.sync.v1`.
+
 Klucz ma wersję. Zmiana struktury po pierwszym codziennym użyciu wymaga migracji.
 
 ## 19. Stack
@@ -418,6 +420,7 @@ Klucz ma wersję. Zmiana struktury po pierwszym codziennym użyciu wymaga migrac
 | Daty | `Intl.DateTimeFormat('pl-PL')` + własne helpery, bez biblioteki dat |
 | Testy | Vitest + `fake-indexeddb` |
 | Lint | ESLint, flat config z szablonu Vite (`@eslint/js`, `typescript-eslint`, `eslint-plugin-react-hooks`, `eslint-plugin-react-refresh`, `globals`); bez Prettiera. Komentarze `eslint-disable` niedozwolone |
+| Log sesji | `fetch` do REST API Supabase (§24), bez `supabase-js` |
 
 ## 20. Komendy, struktura, styl kodu
 
@@ -437,7 +440,8 @@ src/
   domain/                  → czysta logika bez DOM: timerMachine, reminders, projects,
                              entries (walidacja, nakładanie), aggregate (sumy), calendarLayout,
                              backup (walidacja kopii), format (mm:ss, „1 h 05 min”, odmiana)
-  storage/                 → appState (localStorage), entriesDb (IndexedDB)
+  storage/                 → appState (localStorage), entriesDb (IndexedDB), syncQueue (kolejka logu, §24)
+  sync/                    → wysyłka logu sesji do Supabase (§24)
   audio/                   → synteza misy i dzwonka, planowanie w AudioContext
   ui/timer/                → Dial, TimeRow, ProjectPill/Menu, ReminderPopover, Dots, Actions
   ui/calendar/             → CalendarScreen, TimeGrid, MonthGrid, EntryBlock, Summary, EntryDialog
@@ -504,10 +508,10 @@ export function finishRun(state: AppState, now: number): { state: AppState; entr
 - wszystko z listy Deferred.
 
 **Nigdy:**
-- wysyłanie danych poza urządzenie;
+- wysyłanie danych poza urządzenie, poza logiem sesji do Radek Lab (§24);
 - kasowanie historii bez wyraźnej akcji użytkownika;
-- zewnętrzne zasoby w runtime;
-- commitowanie sekretów.
+- zewnętrzne zasoby w runtime (zapytania logu z §24 to nie zasoby);
+- commitowanie sekretów (klucze Supabase tylko w zmiennych na Vercelu, klucz service role nigdy w aplikacji).
 
 **Poza zakresem (Deferred):**
 
@@ -536,3 +540,71 @@ export function finishRun(state: AppState, now: number): { state: AppState; entr
 | Q6 | Ręczny wpis w fazie `done` mógł nachodzić na sesję po „+5 min skupienia” | W `done` zakres od `runStart` do „teraz” jest zajęty przy walidacji (§15.4) |
 | Q7 | Wygląd timera: kopia artefaktu „Pomodoro Focus” czy własny styl (2026-12-10) | Wersja v2 „natywny instrument” z makiety D1 (#16): karta tarczy, przyciski-prostokąty, przycisk wyboru projektu, czas w SF Rounded, indygo `#4f46e5` zamiast `#3a6ee8` (§4, §5, §8) |
 | Q8 | Czytelność bloków kalendarza z makiety D3 (2026-12-20) | Wariant A (#29). Przerwy w rzeczywistej wysokości, bez minimum 18 px. Próg luminancji dla ciemnego tekstu 100 zamiast 165, także w timerze. Czas pracy ukryty w kolumnach węższych niż 100 px (§4, §15.2) |
+| Q9 | Wspólny log sesji z innymi aplikacjami (2026-12-21) | Sesje i przerwy z timera dopisują się do `focus_sessions` w Radek Lab kluczem publicznym z prawem tylko do dopisywania, z lokalną kolejką na brak sieci. Pauzy odjęte od `ended_at`. Edycje kalendarza i notatki poza zakresem (§24) |
+
+---
+
+## 24. Log sesji do Radek Lab [nowe]
+
+Satisfaction dopisuje każdą sesję i przerwę z timera do wspólnej tabeli `public.focus_sessions` w projekcie Supabase **Radek Lab**, zgodnie z dokumentem „Standard logowania sesji skupienia” w wersji 1.0 (dalej: standard). Dzięki temu łączny czas skupienia można liczyć razem z innymi aplikacjami. To aplikacja na własny użytek: bez kont i logowania. Historia w IndexedDB (§14) zostaje źródłem prawdy dla kalendarza, a log jest jej kopią do wspólnych raportów.
+
+### 24.1 Droga zapisu
+
+- Ścieżka 7.2 A standardu: aplikacja pisze bezpośrednio do REST API Supabase (`fetch`, bez `supabase-js`) **kluczem publicznym** (publishable / anon).
+- W bazie klucz publiczny ma wyłącznie prawo **dopisywania** wierszy do `focus_sessions` (polityka RLS „anon can insert sessions”). Nie może czytać, zmieniać ani kasować. Klucza service role nigdy nie ma w aplikacji.
+- Adres i klucz pochodzą ze zmiennych builda `VITE_SUPABASE_URL` i `VITE_SUPABASE_ANON_KEY` (ustawione na Vercelu, nie w repo; wzór w `.env.example`). Gdy którejś brakuje, log jest wyłączony, nic nie trafia do kolejki i aplikacja nie wysyła żadnych zapytań.
+- Rejestr standardu: `app = 'satisfaction-web'`, prefiks `client_id` `sf-`.
+
+### 24.2 Kolejka i ponawianie
+
+- Rekord do wysłania trafia najpierw do kolejki w `localStorage` pod kluczem `satisfaction.sync.v1` (lista rekordów i czas ostatniego udanego zapisu).
+- Wysyłka po kolei, najstarszy pierwszy. Po udanym zapisie rekord znika z kolejki. Przy błędzie (brak sieci, błąd HTTP) zostaje i jest ponawiany: przy starcie aplikacji, po każdym nowym rekordzie i co 60 s, gdy aplikacja jest otwarta.
+- Zapis jest idempotentny: `POST /rest/v1/focus_sessions?on_conflict=client_id` z nagłówkiem `Prefer: resolution=ignore-duplicates,return=minimal`. Ponowna wysyłka nie tworzy duplikatu.
+- Service worker nie przechwytuje ani nie zapisuje w cache zapytań do Supabase.
+
+### 24.3 Wpis → wiersz
+
+| Kolumna | Wartość |
+|---|---|
+| `client_id` | `'sf-' + entry.id` |
+| `app` | `'satisfaction-web'` |
+| `app_version` | data builda `RRRR-MM-DD` |
+| `device` | `'mac'` |
+| `task` | sesja: `intent`, a gdy pusty, nazwa projektu; przerwa: `'Przerwa'` |
+| `tags` | sesja: `{<nazwa projektu>}`; przerwa: `{}` |
+| `kind` | `entry.kind` |
+| `started_at` | `entry.start` jako ISO 8601 UTC |
+| `ended_at` | `entry.end − entry.pausedMs` jako ISO 8601 UTC, żeby `duration_s` w bazie równał się czasowi pracy z §14.1. Wiersz kończy się więc wcześniej niż wpis o długość pauz (najwyżej 60 min) |
+| `planned_s` | sesja: planowana długość w sekundach; przerwa: długość przerwy z „+5 min przerwy”; `null`, gdy nieznana |
+| `note` | nie wysyłamy (patrz 24.5) |
+| `id`, `duration_s`, `created_at` | nie wysyłamy |
+
+### 24.4 Kiedy powstaje wiersz
+
+Wiersz powstaje tylko dla wpisów z timera (`source: 'timer'`), gdy wpis jest już ostateczny:
+
+| Zdarzenie (§14.2) | `outcome` |
+|---|---|
+| Sesja doszła do zera (także przy zamkniętej aplikacji), a faza opuszcza `done` inaczej niż przez „+5 min skupienia” | `continued` |
+| „Zakończ wcześniej i zapisz”, a faza opuszcza `done` inaczej niż przez „+5 min skupienia” | `stopped` |
+| Pauza doszła do 60 min | `interrupted` |
+| „Zacznij nową sesję” (wpis przerwy) | `continued` |
+| „+5 min skupienia” w `done` | nic; wiersz powstanie dla końcowego, dłuższego wpisu |
+| „Przerwij bez zapisu”, „Pomiń przerwę” | nic |
+| Wpis krótszy niż 30 s czasu pracy | nic |
+
+### 24.5 Poza zakresem
+
+- Ręczne wpisy, edycje i usunięcia w kalendarzu nie trafiają do logu (standard pozwala tylko dopisywać). Kalendarz i log mogą się po nich różnić.
+- Notatka „Co udało się zrobić?” (standard §6).
+- Przeniesienie historii sprzed włączenia logu (możliwy jednorazowy import przez konektor, `app = 'manual-import'`).
+- Odczyt danych z Supabase w aplikacji.
+
+### 24.6 Stan zapisu w interfejsie
+
+Pod przyciskami kopii zapasowej w podsumowaniu kalendarza, małym, przygaszonym tekstem:
+
+- kolejka pusta: „Sesje zapisują się w Radek Lab · ostatni zapis {HH:MM}” (godzina ostatniego udanego zapisu; bez „ · ostatni zapis …”, dopóki żadnego nie było);
+- kolejka niepusta: „Do zapisania: {n}”.
+
+Gdy log jest wyłączony (24.1), linii nie ma.
