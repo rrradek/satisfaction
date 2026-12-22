@@ -94,7 +94,7 @@ jobs:
 
             1. Read CLAUDE.md in full and follow it. It overrides your defaults.
             2. Read the issue with `gh issue view ${{ github.event.issue.number }} --comments`,
-               the spec sections it links (docs/specs/satisfaction-mvp.md) and its task in tasks/todo.md.
+               the spec sections it links (docs/specs/satisfaction-spec.md) and, for MVP issues, its task in tasks/todo.md.
             3. You are already on branch `${{ steps.prep.outputs.branch }}`, created from main, and
                node_modules is installed. Do NOT switch branches, push, or open a pull request:
                this workflow pushes your commits and opens the PR from your structured output.

@@ -6,9 +6,12 @@ You implement exactly one issue at a time and hand it over as one pull request.
 
 ## Source of truth
 
-- **Spec:** `docs/specs/satisfaction-mvp.md` (Polish). It wins over everything else, including this file
-  and the issue text. Section numbers (§N) in issues point there.
-- **Plan and tasks:** `tasks/plan.md`, `tasks/todo.md`. Each issue was imported from one task there.
+- **Spec:** `docs/specs/satisfaction-spec.md` (Polish). It wins over everything else, including this file
+  and the issue text. Section numbers (§N) in issues point there. It is the one spec of the app, kept up
+  to date: new work is described there first ("How new work starts" below), and §25 lists what goes into
+  each release.
+- **Plan and tasks:** `tasks/plan.md`, `tasks/todo.md` hold the MVP plan (T1–T23). Issues after the MVP
+  have no task there: the issue itself is the task.
 - **The issue** you were given: its goal, acceptance criteria, "Out of scope" and dependencies.
 - UI texts in the spec (in quotes) are binding **character for character**, including Polish quotes „…”,
   dashes and punctuation. Copy them, never paraphrase or translate.
@@ -61,13 +64,29 @@ npm run build
 All four must pass. If you cannot make them pass within the issue's scope, do not open a PR;
 follow "When you are stuck" below.
 
+## How new work starts
+
+For the product owner and for anyone who writes an issue together with the product owner. Spec first, then the issue, then the code.
+
+1. **Ideas** live in the product owner's own notes, outside the repo. The board's **Backlog** holds only
+   concrete issues that will be done. No "maybe some day" issues.
+2. **Spec:** describe the change in `docs/specs/satisfaction-spec.md`, in the section it belongs to, marked
+   with its version (e.g. **[1.2]**), and add it to the release list in §25. Bigger features go through
+   `/interview-me` and `/spec-driven-development`, applied to this spec: they add or change sections here
+   and never create a second spec file. Small changes are a short edit.
+3. **Spec PR** (label `spec`) is merged to `main` **before** the issue goes to **Todo**.
+4. **Issue:** links the spec sections (§N), names the confirmed version, and does not add behaviour the
+   spec does not have. Then the card moves to **Todo** and an agent builds it.
+
 ## Workflow for one issue
 
 In GitHub Actions the workflow does the git plumbing for you: it creates the branch, pushes your
 commits and opens the PR from your structured output. You never push or open PRs yourself.
 Follow the prompt you were given; this section describes the result it must produce.
 
-1. Read the issue, the spec sections it links, and the related task in `tasks/todo.md`.
+1. Read the issue, the spec sections it links, and, for MVP issues, the related task in `tasks/todo.md`.
+   If the issue asks for behaviour the spec does not describe, do not build it from the issue alone:
+   follow "When you are stuck".
 2. Branch: `agent/issue-<N>-<slug>` from the latest `main` (slug: first words of the issue title,
    lowercase with dashes, e.g. `agent/issue-7-t2-formatowanie-czasu-i-odmiana`). Created by the workflow.
 3. Implement only what the issue asks. Write the tests the acceptance criteria require.
@@ -103,8 +122,9 @@ Closes #<N>
 ## Versions and changelog
 
 The app has a version, shown in the bottom-left corner. The MVP was **1.0**, logging sessions to Radek Lab
-was **1.1**. The version lives in `package.json` (`"1.1.0"`; the UI drops a trailing `.0`). Every release is
-described in `CHANGELOG.md` (English, newest on top, one `## [x.y] - YYYY-MM-DD` heading per release).
+was **1.1**. The version lives in `package.json` (e.g. `"1.1.2"`; the UI drops a trailing `.0`). Every release is
+planned in spec §25 and described in `CHANGELOG.md` (English, newest on top, one `## [x.y] - YYYY-MM-DD`
+heading per release).
 
 - **When:** every bigger change to the app (a new feature or screen, a visible behaviour change, a data or
   storage change) is a release. Bug fixes, refactors, tests and docs are not, unless the product owner says so.

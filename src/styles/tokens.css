@@ -1,4 +1,4 @@
-/* Design tokens from spec §4. Keep values in sync with docs/specs/satisfaction-mvp.md. */
+/* Design tokens from spec §4. Keep values in sync with docs/specs/satisfaction-spec.md. */
 :root {
   /* Base (idle / run) */
   --color-bg: #29292b;

@@ -9,6 +9,30 @@ that we would otherwise repeat the mistake; small fixes do not need one.
 
 ---
 
+## 2026-12-22: The spec came after the issue
+
+**What happened.** After the MVP, two issues (#78 version label, #84 edge flash) were written
+before the spec described them. Each said "the spec does not describe this yet; this issue is the
+source of the behaviour". The spec note for #84 was added only afterwards (#85), and `tasks/`
+stopped at T23, so for a while the issue was the only description of new behaviour.
+
+**Cause.** The rule "behaviour first in the spec, then in code" (spec §23) did not say when the
+spec change has to land, and the spec file was still named and framed as a one-off MVP document
+(`satisfaction-mvp.md`, with markers relative to an old prototype), so adding to it felt optional.
+
+**What we changed.**
+- The spec is `docs/specs/satisfaction-spec.md`: one living spec, no prototype markers, new items
+  marked with their version (e.g. **[1.2]**), and §25 lists what goes into each release.
+- CLAUDE.md, "How new work starts": spec PR merged to `main` before the issue goes to **Todo**;
+  builders do not build behaviour that exists only in the issue.
+- Ideas stay outside the repo; the **Backlog** column holds only concrete issues.
+
+**Lessons.**
+- An issue never introduces behaviour. It points to a spec section that is already merged.
+- One spec file, updated in place. Versions live in markers and §25, not in file names.
+
+---
+
 ## 2026-12-11: The dispatcher must not rely on GitHub's schedule
 
 **What happened.** After the first real batch (#14, #15, #18) cards in **Todo** never started
