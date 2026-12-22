@@ -169,8 +169,16 @@ Teksty interfejsu w cudzysłowach są obowiązujące co do znaku. Kod, nazwy zmi
 - Logika (tylko w `run`, nie w pauzie):
   - przepracowany czas = długość sesji − pozostały czas;
   - przy przekroczeniu każdej kolejnej wielokrotności odstępu (10, 20, 30 min…) gra dźwięk, ale tylko jeśli od tej wielokrotności minęło mniej niż 60 s (bez zaległych dzwonków po uśpieniu) i do końca sesji zostały co najmniej 2 min;
-  - licznik przypomnień zeruje się przy starcie sesji.
-- Mignięcie krawędzi (issue #84): razem z każdym dźwiękiem misy krawędź okna na całym obwodzie dwa razy delikatnie miga w kolorze bieżącego projektu (cienka ramka, razem ok. 2 s). Obowiązują te same reguły co dla dźwięku, więc kto zmienia logikę przypomnień, zmienia też mignięcie. Mignięcie może się rozjechać z dźwiękiem o ok. 2 s. Mignięcie, którego czas już minął (np. okno było ukryte), nie jest pokazywane. Nie ma go przy odsłuchu dźwięku misy ani przy dzwonku końca sesji i przerwy. Ramka nie blokuje kliknięć i nie zasłania żadnej kontrolki. Przy `prefers-reduced-motion` obowiązuje §4.
+  - licznik przypomnień zeruje się przy starcie sesji;
+  - **[1.1.3]** każde przypomnienie jest tylko raz: pauza tuż po dźwięku misy i wznowienie nie powtarzają ani dźwięku, ani mignięcia.
+- **[1.1.3]** Mignięcie krawędzi (issue #84): razem z każdym dźwiękiem misy przy krawędziach okna dwa razy łagodnie rozjaśnia się i gaśnie poświata w kolorze bieżącego projektu. Dźwięk gra raz, mignięcia są dwa.
+  - **Wygląd:** miękka, rozproszona poświata zamiast ramki, bez ostrej linii. Wychodzi ze wszystkich czterech krawędzi okna w stronę środka. Najmocniejsza jest przy samej krawędzi (w szczycie krycie ok. 0,35) i płynnie zanika do zera ok. 110 px w głąb okna. W rogach poświaty z dwóch krawędzi się łączą, więc może tam być trochę mocniejsza.
+  - **Czas:** każde mignięcie trwa 2 s (ok. 1 s rozjaśniania i 1 s gaśnięcia), razem ok. 4 s.
+  - **Czytelność:** poświata leży pod treścią. Może lekko zabarwić tło przy krawędzi, ale nie zmienia koloru tekstu i kontrolek, nie przesuwa układu i nie blokuje kliknięć. Numer wersji w rogu może na chwilę zblednąć.
+  - **Gdzie:** na ekranie timera i w kalendarzu, bo sesja trwa także przy otwartym kalendarzu. Przejście między tymi ekranami nie powtarza ani nie ucina trwającego mignięcia.
+  - **Kiedy się zaczyna:** obowiązują te same reguły co dla dźwięku, więc kto zmienia logikę przypomnień, zmienia też mignięcie. Zaczyna się najpóźniej ok. 2 s po dźwięku i tylko w widocznym oknie. Jeśli okno było wtedy ukryte, po powrocie nie ma spóźnionego mignięcia. Limit 2 s dotyczy tylko początku: rozpoczęte mignięcie trwa pełne ok. 4 s.
+  - **Kiedy znika wcześniej:** od razu po pauzie i po każdym innym wyjściu z trwającej sesji (wcześniejsze zakończenie, przerwanie, koniec). Wznowienie nie pokazuje go ponownie ani nie dokańcza.
+  - Nie ma go przy odsłuchu dźwięku misy ani przy dzwonku końca sesji i przerwy. Przy `prefers-reduced-motion` obowiązuje §4.
 - Dźwięk misy: cztery sinusy grane razem, start z narastaniem liniowym 0,06 s do szczytu 0,16 × amplituda, potem wykładnicze wygaszanie:
   - 392 Hz, amplituda 1, wygaszanie 4,2 s;
   - 394,6 Hz, amplituda 0,7, wygaszanie 4,2 s (razem z poprzednim daje powolne falowanie);
@@ -626,6 +634,15 @@ Co wchodzi do którego wydania. Szczegóły każdej zmiany są w sekcji, której
 - Numer wydania zatwierdza Radek, zanim powstanie pierwsza zmiana w specu dla tego wydania.
 - Każdy punkt to jedna zmiana: nowa funkcja, poprawka albo doprecyzowanie, z sekcją (§N) i z issue, gdy już jest.
 - Punkt dopisujemy w tym samym spec PR, który opisuje zmianę.
+
+### 1.1.3 (w przygotowaniu)
+
+Poprawki i doprecyzowania:
+- Mignięcie przy przypomnieniu o skupieniu to miękka poświata zamiast cienkiej ramki, dwa razy wolniejsza: 2 × 2 s (§10).
+- Mignięcie znika od razu po pauzie i po każdym wyjściu z trwającej sesji (§10).
+- Po powrocie do ukrytego okna nie ma spóźnionego mignięcia (§10).
+- Szybka pauza i wznowienie tuż po dźwięku misy nie powtarzają dźwięku ani mignięcia (§10).
+- Mignięcie działa też przy otwartym kalendarzu, a przejście między timerem i kalendarzem go nie powtarza ani nie ucina (§10).
 
 ### 1.2 (w przygotowaniu)
 
