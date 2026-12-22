@@ -23,7 +23,9 @@ You implement exactly one issue at a time and hand it over as one pull request.
   React reads it through `useSyncExternalStore`. No Zustand, no Redux.
 - IndexedDB through `idb`. Dates through `Intl.DateTimeFormat('pl-PL')` and own helpers, no date library.
 - Tests: Vitest, `fake-indexeddb` for storage tests. Tests live next to code as `*.test.ts`.
-- E2E: Playwright in `e2e/*.spec.ts`, on the built app (spec §21). Time comes from `page.clock`
+- E2E: Playwright on the built app (spec §21). `e2e/core.spec.ts` guards the core paths (a session and a
+  break are saved and shown in the calendar); never weaken it. `e2e/features.spec.ts` gets one test per
+  UI-visible feature. Shared steps live in `e2e/helpers.ts`. Time comes from `page.clock`
   (`install` before `goto`, then `runFor`), never real waits. Find elements by role and the Polish UI
   text from the spec. Every UI-visible behaviour change gets an E2E test that would fail without it.
 - Lint: ESLint (`eslint.config.js`). Inline `eslint-disable` comments are switched off and fail the lint.
