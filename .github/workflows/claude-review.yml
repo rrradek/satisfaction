@@ -110,7 +110,7 @@ jobs:
             #${{ steps.prep.outputs.issue }}. Fix rounds so far: ${{ steps.prep.outputs.rounds }}.
 
             Read: CLAUDE.md, the issue (`gh issue view ${{ steps.prep.outputs.issue }}`), the spec
-            sections it links (docs/specs/satisfaction-mvp.md), the PR (`gh pr view` and `gh pr diff`)
+            sections it links (docs/specs/satisfaction-spec.md), the PR (`gh pr view` and `gh pr diff`)
             and earlier review comments on it. Do not edit files.
 
             Automatic checks on the PR head (already run, trust these results):

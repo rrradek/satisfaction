@@ -1,6 +1,6 @@
 # Implementation Plan: Satisfaction — MVP (V1)
 
-Source spec: `docs/specs/satisfaction-mvp.md`
+Source spec: `docs/specs/satisfaction-spec.md`
 Task list: `tasks/todo.md` (szczegóły, kryteria i weryfikacja każdego taska)
 
 ## Overview

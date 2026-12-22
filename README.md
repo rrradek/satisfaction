@@ -1,6 +1,6 @@
 # Satisfaction
 
-Satisfaction is a focus timer PWA with a calendar of work sessions, built by AI agents from a GitHub Projects board. The project is a work in progress, and the app's UI texts are in Polish. The product spec is in [docs/specs/satisfaction-mvp.md](docs/specs/satisfaction-mvp.md).
+Satisfaction is a focus timer PWA with a calendar of work sessions, built by AI agents from a GitHub Projects board. The project is a work in progress, and the app's UI texts are in Polish. The product spec is in [docs/specs/satisfaction-spec.md](docs/specs/satisfaction-spec.md).
 
 ## How the agents work
 
@@ -8,7 +8,7 @@ Work is driven from the [Satisfaction project board](https://github.com/users/rr
 
 | Column | Meaning |
 |---|---|
-| **Backlog** | Imported tasks, not ordered yet. Agents ignore it. |
+| **Backlog** | Concrete issues that will be done, not ordered yet. Ideas stay outside the repo until their spec change is written. Agents ignore it. |
 | **Todo** | Ordered by the product owner. The dispatcher starts these when their dependencies are closed. |
 | **Agent working** | The builder agent (or the fixer) is working on the issue. |
 | **Code review** | A PR is open; CI and the reviewer agent are checking it. |
@@ -46,7 +46,7 @@ Settings → Secrets and variables → Actions → Variables.
 ### Running a batch
 
 1. Check that `AGENTS_ENABLED` is `true`.
-2. Move 2–3 cards from **Backlog** to **Todo**. Pick issues whose `Depends on` issues are closed; others wait in Todo until they are.
+2. Move 2–3 cards from **Backlog** to **Todo**, only issues whose spec change is already merged (CLAUDE.md, "How new work starts"). Pick issues whose `Depends on` issues are closed; others wait in Todo until they are.
 3. Optional, to start now: Actions → **Dispatcher** → Run workflow. Moving a card fires no event the workflows can receive, so otherwise the cards wait for the next dispatcher run: an issue closed, an agent run finished, or the **Dispatcher keeper** at :05 and :35 of every hour (at most 30 minutes). After the first batch the chain moves on by itself: each merge closes an issue and runs the dispatcher.
 4. Review each PR that lands in **Ready to merge** and merge it. The card moves to **Done** and the next issues in the chain become available. Cards in **Needs you** need your decision first.
 

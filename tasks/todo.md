@@ -1,6 +1,6 @@
 # Todo: Satisfaction — MVP (V1)
 
-Plan: `tasks/plan.md` · Spec: `docs/specs/satisfaction-mvp.md`
+Plan: `tasks/plan.md` · Spec: `docs/specs/satisfaction-spec.md`
 
 Wspólne dla każdego taska (Definition of Done): `npm run typecheck && npm run lint && npm test` przechodzą, teksty UI co do znaku ze specu, czas zawsze z argumentu `now` w domenie, commit dopiero po zielonych testach (§23).
 
