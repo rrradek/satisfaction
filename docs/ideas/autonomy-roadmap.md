@@ -18,7 +18,7 @@ reviewers come before auto-merge.
 |---|---|---|---|
 | 1 | One living spec, spec-first rule, release list in spec §25 | done (#91) | CLAUDE.md "How new work starts" |
 | 2 | E2E foundation (Playwright) | done with spec PR #94 and setup PR #95 (6 tests: 5 core, 1 feature; CI job `e2e`, Google Chrome preinstalled on the runner) | below |
-| 3 | Reviewer runs the app | built (PR `ops/reviewer-runs-app`); first real review still to watch | below |
+| 3 | Reviewer runs the app | built (#97); first real review still to watch | below |
 | 4 | Second reviewer from another model (OpenAI) | being designed in another conversation | below |
 | 5 | Release branch with auto-merge | proposal | [release-branch-auto-merge.md](release-branch-auto-merge.md) |
 | 6 | Release pass: an agent clicks through the release | not started | below |
