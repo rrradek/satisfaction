@@ -422,7 +422,7 @@ Klucz ma wersję. Zmiana struktury po pierwszym codziennym użyciu wymaga migrac
 | IndexedDB | `idb` (mały wrapper) |
 | Style | zwykły CSS + zmienne CSS (tokeny z §4), bez frameworka |
 | Daty | `Intl.DateTimeFormat('pl-PL')` + własne helpery, bez biblioteki dat |
-| Testy | Vitest + `fake-indexeddb` |
+| Testy | Vitest + `fake-indexeddb`; E2E: Playwright (`@playwright/test`, tylko Chromium) |
 | Lint | ESLint, flat config z szablonu Vite (`@eslint/js`, `typescript-eslint`, `eslint-plugin-react-hooks`, `eslint-plugin-react-refresh`, `globals`); bez Prettiera. Komentarze `eslint-disable` niedozwolone |
 | Log sesji | `fetch` do REST API Supabase (§24), bez `supabase-js` |
 
@@ -436,6 +436,7 @@ npm test            # vitest run
 npm run test:watch  # vitest
 npm run typecheck   # tsc -b --noEmit
 npm run lint        # eslint . --max-warnings=0
+npm run test:e2e    # playwright test (na zbudowanej aplikacji, vite preview)
 ```
 
 ```
@@ -451,6 +452,7 @@ src/
   ui/calendar/             → CalendarScreen, TimeGrid, MonthGrid, EntryBlock, Summary, EntryDialog
   styles/                  → tokens.css, timer.css, calendar.css
 public/                    → manifest.webmanifest, sw.js, ikony
+e2e/                       → testy E2E (Playwright), *.spec.ts
 docs/specs/                → ta specyfikacja
 ```
 
@@ -480,7 +482,10 @@ export function finishRun(state: AppState, now: number): { state: AppState; entr
   - walidacja kopii z §16;
   - formaty i odmiana.
 - **Integracyjne:** `entriesDb` na `fake-indexeddb` (zapis, zapytanie po zakresie, usuwanie, snapshot po usunięciu projektu, import w jednej transakcji).
-- **UI:** w MVP ręczna lista kontrolna z §22 sprawdzana w przeglądarce. Bez Playwrighta (Deferred).
+- **E2E (Playwright):** główne ścieżki na zbudowanej aplikacji (`vite preview`) w Chromium, w CI przy każdym PR. Czas płynie z udawanego zegara (`page.clock`), więc test przypomnienia czy końca sesji nie czeka naprawdę. Strefa czasowa `Europe/Warsaw`, locale `pl-PL`, service worker wyłączony.
+  - Każda zmiana zachowania widoczna w UI dostaje w kryteriach akceptacji issue test E2E, który ją sprawdza.
+  - Dźwięku testy nie sprawdzają; zostaje w ręcznym teście wydania.
+- **Ręcznie:** przy odbiorze wydania lista z §25 i kryteria z §22 w przeglądarce.
 
 ## 22. Kryteria sukcesu
 
@@ -529,7 +534,6 @@ export function finishRun(state: AppState, now: number): { state: AppState; entr
 | Przeciąganie i rozciąganie bloków, dodawanie kliknięciem w pustą godzinę | później |
 | Powiadomienia systemowe na koniec sesji | później, dźwięk wystarcza w MVP |
 | Pokazywanie pauz jako przerw w bloku sesji | później, w MVP blok obejmuje pauzy |
-| Testy E2E (Playwright) | gdy UI się ustabilizuje |
 | Wersja natywna na Maca | daleka przyszłość |
 
 **Rozstrzygnięte decyzje (2026-12-08):**
