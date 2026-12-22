@@ -18,7 +18,7 @@ reviewers come before auto-merge.
 |---|---|---|---|
 | 1 | One living spec, spec-first rule, release list in spec §25 | done (#91) | CLAUDE.md "How new work starts" |
 | 2 | E2E foundation (Playwright) | done with spec PR #94 and setup PR #95 (6 tests: 5 core, 1 feature; CI job `e2e`, Google Chrome preinstalled on the runner) | below |
-| 3 | Reviewer runs the app | feasibility checked 2026-12-22 (#93), not built | below |
+| 3 | Reviewer runs the app | built (#97); first real review still to watch | below |
 | 4 | Second reviewer from another model (OpenAI) | being designed in another conversation | below |
 | 5 | Release branch with auto-merge | proposal | [release-branch-auto-merge.md](release-branch-auto-merge.md) |
 | 6 | Release pass: an agent clicks through the release | not started | below |
@@ -86,6 +86,15 @@ action, about 3 min for the whole job. What it takes:
 - The calendar screenshot showed only the hour grid (the week heading was scrolled out of view)
   and the live block's time label looked drawn twice. Not checked further; worth a look in
   the first real review.
+
+**Built 2026-12-22.** `claude-review.yml` now has a step that, for PRs changing `src/` or
+`public/`, serves the PR's `dist/` with `vite preview` and gives the reviewer Playwright MCP
+`0.0.88` with the preinstalled Google Chrome (`launchOptions.channel: chrome`, `pl-PL`,
+`Europe/Warsaw`, service workers blocked, via a `--config` file; checked locally). No browser
+install step. Max turns 40 → 60. Screenshots `review-shot-*.png` go to the artifact
+`review-screenshots`. The prompt also asks the reviewer to check that the PR's E2E tests test
+the criteria and that none was removed or loosened. To watch on the first real PRs: cost, run
+time, whether the reviewer finds UI problems the tests missed.
 
 ### 4. Second reviewer (OpenAI)
 
