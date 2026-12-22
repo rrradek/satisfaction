@@ -110,6 +110,9 @@ jobs:
           cache: npm
       - if: steps.prep.outputs.skip == 'false'
         run: npm ci
+      - name: Browser for the E2E tests
+        if: steps.prep.outputs.skip == 'false'
+        run: npx playwright install --with-deps chromium
 
       - name: Claude fixes the PR
         id: claude
@@ -131,7 +134,7 @@ jobs:
                Do NOT switch branches, push or open PRs: the workflow pushes your commits.
             3. Fix only the requested points. If you disagree with a point because it contradicts
                the spec, do not change the code for it and explain why in `summary`.
-            4. Run `npm run typecheck`, `npm run lint`, `npm test`, `npm run build` until all pass.
+            4. Run `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`, `npm run test:e2e` until all pass.
                Commit with `git add` + `git commit` (English messages).
             5. Finish with the structured output: `status` "done" (fixes committed, checks pass),
                "question" (you need the product owner's decision) or "failed" (checks cannot pass);
@@ -141,7 +144,7 @@ jobs:
             --model ${{ steps.ctx.outputs.model }}
             --max-turns 50
             --permission-mode acceptEdits
-            --allowedTools "Read,Bash(npm ci),Bash(npm run typecheck),Bash(npm run lint),Bash(npm test:*),Bash(npm run build),Bash(npx vitest run:*),Bash(npx tsc:*),Bash(npx eslint:*),Bash(git add:*),Bash(git commit:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh issue view:*),Bash(ls:*),Bash(mkdir:*)"
+            --allowedTools "Read,Bash(npm ci),Bash(npm run typecheck),Bash(npm run lint),Bash(npm test:*),Bash(npm run build),Bash(npm run test:e2e),Bash(npx playwright test:*),Bash(npx vitest run:*),Bash(npx tsc:*),Bash(npx eslint:*),Bash(git add:*),Bash(git commit:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh issue view:*),Bash(ls:*),Bash(mkdir:*)"
             --disallowedTools "Bash(git push:*),Bash(git checkout:*),Bash(git switch:*),Bash(git branch:*),Bash(git reset:*),Bash(git rebase:*),Bash(git merge:*),Bash(gh pr comment:*),Bash(gh pr merge:*),Bash(gh pr edit:*),Bash(gh pr close:*),Bash(gh pr create:*),Bash(gh api:*),Bash(gh label:*),Bash(gh project:*),Bash(gh workflow:*),Bash(gh secret:*),Bash(gh variable:*),Bash(gh issue edit:*),Bash(gh issue close:*),Bash(gh issue comment:*),Edit(.github/**),Write(.github/**),Edit(docs/specs/**),Write(docs/specs/**),Edit(tasks/**),Write(tasks/**),Edit(scripts/**),Write(scripts/**),Edit(CLAUDE.md),Write(CLAUDE.md),Edit(.claude/**),Write(.claude/**)"
             --json-schema '{"type":"object","properties":{"status":{"type":"string","enum":["done","question","failed"]},"summary":{"type":"string"}},"required":["status","summary"]}'
 
