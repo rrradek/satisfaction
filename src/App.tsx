@@ -3,10 +3,12 @@ import { audio } from './audio/scheduler';
 import { audioPlan } from './domain/audioPlan';
 import { colorOn, formatCountdown } from './domain/format';
 import { breakView, doneView } from './domain/phaseText';
+import { createReminderMemory } from './domain/reminderMemory';
 import { remainingMs } from './domain/timerMachine';
 import { store } from './store';
 import { CalendarScreen } from './ui/calendar/CalendarScreen';
 import { VersionLabel } from './ui/VersionLabel';
+import { ReminderFlash } from './ui/timer/ReminderFlash';
 import { TimerScreen } from './ui/timer/TimerScreen';
 
 const DEFAULT_TITLE = 'Satisfaction';
@@ -23,10 +25,16 @@ export default function App() {
   }, []);
 
   // Keep the sounds scheduled in the AudioContext in step with the state (§17.2).
+  // A bowl that already came due is not planned again: a pause right after it shifts its time
+  // into the recent past, and the resume must not ring it twice (§10).
   useEffect(() => {
+    const memory = createReminderMemory();
     const syncAudio = (): void => {
       const { state: current, now: at } = store.getSnapshot();
-      audio.sync(audioPlan(current, at));
+      const plan = audioPlan(current, at);
+      const fresh = new Set(memory.unseen(current, plan.filter((p) => p.sound === 'bowl').map((p) => p.at)));
+      audio.sync(plan.filter((p) => p.sound !== 'bowl' || fresh.has(p.at)));
+      memory.markDue(current, at);
     };
     syncAudio();
     return store.subscribe(syncAudio);
@@ -52,24 +60,21 @@ export default function App() {
     };
   }, [background]);
 
-  if (screen === 'calendar') {
-    return (
-      <>
-        <CalendarScreen snapshot={snapshot} store={store} onBack={() => setScreen('timer')} />
-        <VersionLabel />
-      </>
-    );
-  }
-
+  // The reminder glow sits above both screens, so switching screens neither repeats nor cuts it (§10).
   return (
     <>
-      <main className="app-column">
-        <TimerScreen snapshot={snapshot} store={store} onUserGesture={audio.unlock}
-          onPreviewBowl={() => audio.preview('bowl')}
-          onOpenCalendar={() => setScreen('calendar')}
-        />
-      </main>
-      <VersionLabel color={phase === 'done' && project ? colorOn(project.color) : undefined} />
+      {screen === 'calendar' ? (
+        <CalendarScreen snapshot={snapshot} store={store} onBack={() => setScreen('timer')} />
+      ) : (
+        <main className="app-column">
+          <TimerScreen snapshot={snapshot} store={store} onUserGesture={audio.unlock}
+            onPreviewBowl={() => audio.preview('bowl')}
+            onOpenCalendar={() => setScreen('calendar')}
+          />
+        </main>
+      )}
+      <ReminderFlash state={state} now={now} color={project?.color ?? '#4f46e5'} />
+      <VersionLabel color={screen === 'timer' && phase === 'done' && project ? colorOn(project.color) : undefined} />
     </>
   );
 }
