@@ -1,4 +1,4 @@
-# CI: the four checks on every pull request (no AI, no subscription cost).
+# CI: the five checks on every pull request (no AI, no subscription cost): four in `checks`, E2E in `e2e`.
 # Also guards agent PRs against touching forbidden paths (spec, tasks, workflows, scripts, CLAUDE.md).
 name: CI
 
@@ -31,6 +31,30 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+
+  e2e:
+    name: e2e (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # Google Chrome comes preinstalled on GitHub's Ubuntu runners (playwright.config.ts: channel 'chrome').
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v5
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            playwright-report
+            test-results
+          retention-days: 7
 
   guard:
     name: agent forbidden paths

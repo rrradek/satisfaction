@@ -80,7 +80,7 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
 
-      - name: Run the four checks (results go to the reviewer)
+      - name: Run the five checks (results go to the reviewer)
         id: checks
         env:
           BASE_REF: ${{ github.event.pull_request.base.ref }}
@@ -88,7 +88,7 @@ jobs:
           set -uo pipefail
           npm ci >/dev/null 2>&1 || true
           ok=true; report=""
-          for c in typecheck lint test build; do
+          for c in typecheck lint test build test:e2e; do
             if [ "$c" = test ]; then cmd="npm test"; else cmd="npm run $c"; fi
             if $cmd > "$RUNNER_TEMP/check-$c.log" 2>&1; then report="$report- $c: PASS"$'\n'
             else ok=false; report="$report- $c: FAIL (last lines below)"$'\n'"$(tail -n 25 "$RUNNER_TEMP/check-$c.log" | sed 's/^/    /')"$'\n'; fi

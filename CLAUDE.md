@@ -23,6 +23,11 @@ You implement exactly one issue at a time and hand it over as one pull request.
   React reads it through `useSyncExternalStore`. No Zustand, no Redux.
 - IndexedDB through `idb`. Dates through `Intl.DateTimeFormat('pl-PL')` and own helpers, no date library.
 - Tests: Vitest, `fake-indexeddb` for storage tests. Tests live next to code as `*.test.ts`.
+- E2E: Playwright on the built app (spec §21). `e2e/core.spec.ts` guards the core paths (a session and a
+  break are saved and shown in the calendar); never weaken it. `e2e/features.spec.ts` gets one test per
+  UI-visible feature. Shared steps live in `e2e/helpers.ts`. Time comes from `page.clock`
+  (`install` before `goto`, then `runFor`), never real waits. Find elements by role and the Polish UI
+  text from the spec. Every UI-visible behaviour change gets an E2E test that would fail without it.
 - Lint: ESLint (`eslint.config.js`). Inline `eslint-disable` comments are switched off and fail the lint.
 - No runtime requests to external hosts (no web fonts, CDNs, analytics). Everything works offline.
 
@@ -51,7 +56,7 @@ public/                 manifest.webmanifest, sw.js, icons
 - Do not weaken checks to get green: no skipped or deleted tests, no loosened assertions, no lowered
   thresholds, no edits to `tsconfig*.json`, `eslint.config.js` or `vite.config.ts` unless the issue asks for it.
 
-## Commands — run all four before opening or updating a PR
+## Commands — run all five before opening or updating a PR
 
 ```
 npm ci              # once, if node_modules is missing
@@ -59,9 +64,10 @@ npm run typecheck
 npm run lint
 npm test
 npm run build
+npm run test:e2e    # Playwright on the built app, in the installed Google Chrome
 ```
 
-All four must pass. If you cannot make them pass within the issue's scope, do not open a PR;
+All five must pass. If you cannot make them pass within the issue's scope, do not open a PR;
 follow "When you are stuck" below.
 
 ## How new work starts
@@ -91,7 +97,7 @@ Follow the prompt you were given; this section describes the result it must prod
    lowercase with dashes, e.g. `agent/issue-7-t2-formatowanie-czasu-i-odmiana`). Created by the workflow.
 3. Implement only what the issue asks. Write the tests the acceptance criteria require.
 4. Commit in small logical steps with clear English messages.
-5. Run the four checks. Fix until green.
+5. Run the five checks. Fix until green.
 6. **One** PR to `main` (opened by the workflow from your `pr_title` and `pr_body`):
    - **Title:** `#<N>: <short title>` (e.g. `#7: Time formatting and Polish plurals`).
    - **Body** (English), in this order:
@@ -115,6 +121,7 @@ Closes #<N>
 - [x] npm run lint
 - [x] npm test
 - [x] npm run build
+- [x] npm run test:e2e
 ```
 
 `Closes #<N>` must be the first line and must name exactly one issue.
@@ -142,7 +149,7 @@ heading per release).
 A reviewer agent comments on your PR. When a comment starting with `@claude` lists blockers:
 
 - Fix **only** the listed blockers, on the **same branch** of the same PR. Do not open a new PR.
-- Run the four checks again and commit. The workflow pushes and posts your `summary` as the reply.
+- Run the five checks again and commit. The workflow pushes and posts your `summary` as the reply.
 - In `summary`, say what you changed for each blocker. If you disagree with a blocker
   (e.g. it contradicts the spec), say so with the spec section; do not silently ignore it.
 - A fix round is limited (`MAX_ROUNDS`, default 3). After that the product owner decides.
