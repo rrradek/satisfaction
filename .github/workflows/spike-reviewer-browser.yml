@@ -1,17 +1,18 @@
 # Throwaway spike (autonomy roadmap, step 3): can Claude in GitHub Actions drive the built app
-# in a headless browser through Playwright MCP? Runs only on pushes to spike/reviewer-browser.
+# in a headless browser through Playwright MCP? Runs only on the draft PR from spike/reviewer-browser.
 name: Spike reviewer browser
 
 on:
-  push:
-    branches: [spike/reviewer-browser]
+  pull_request:
 
 permissions:
   contents: read
+  pull-requests: read
   id-token: write
 
 jobs:
   spike:
+    if: github.head_ref == 'spike/reviewer-browser'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
