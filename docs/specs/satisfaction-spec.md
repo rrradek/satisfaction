@@ -422,7 +422,7 @@ Klucz ma wersję. Zmiana struktury po pierwszym codziennym użyciu wymaga migrac
 | IndexedDB | `idb` (mały wrapper) |
 | Style | zwykły CSS + zmienne CSS (tokeny z §4), bez frameworka |
 | Daty | `Intl.DateTimeFormat('pl-PL')` + własne helpery, bez biblioteki dat |
-| Testy | Vitest + `fake-indexeddb`; E2E: Playwright (`@playwright/test`, tylko Chromium) |
+| Testy | Vitest + `fake-indexeddb`; E2E: Playwright (`@playwright/test`, w zainstalowanym Google Chrome) |
 | Lint | ESLint, flat config z szablonu Vite (`@eslint/js`, `typescript-eslint`, `eslint-plugin-react-hooks`, `eslint-plugin-react-refresh`, `globals`); bez Prettiera. Komentarze `eslint-disable` niedozwolone |
 | Log sesji | `fetch` do REST API Supabase (§24), bez `supabase-js` |
 
@@ -482,7 +482,7 @@ export function finishRun(state: AppState, now: number): { state: AppState; entr
   - walidacja kopii z §16;
   - formaty i odmiana.
 - **Integracyjne:** `entriesDb` na `fake-indexeddb` (zapis, zapytanie po zakresie, usuwanie, snapshot po usunięciu projektu, import w jednej transakcji).
-- **E2E (Playwright):** główne ścieżki na zbudowanej aplikacji (`vite preview`) w Chromium, w CI przy każdym PR. Czas płynie z udawanego zegara (`page.clock`), więc test przypomnienia czy końca sesji nie czeka naprawdę. Strefa czasowa `Europe/Warsaw`, locale `pl-PL`, service worker wyłączony.
+- **E2E (Playwright):** główne ścieżki na zbudowanej aplikacji (`vite preview`) w Google Chrome (jak w §2; na serwerach GitHuba jest już zainstalowany), w CI przy każdym PR. Czas płynie z udawanego zegara (`page.clock`), więc test przypomnienia czy końca sesji nie czeka naprawdę. Strefa czasowa `Europe/Warsaw`, locale `pl-PL`, service worker wyłączony.
   - Każda zmiana zachowania widoczna w UI dostaje w kryteriach akceptacji issue test E2E, który ją sprawdza.
   - Dźwięku testy nie sprawdzają; zostaje w ręcznym teście wydania.
 - **Ręcznie:** przy odbiorze wydania lista z §25 i kryteria z §22 w przeglądarce.
