@@ -2,7 +2,7 @@
 
 **Status:** proposal, not decided. Written 2026-12-21 after the agent-workflow research
 (see [agent-workflow-ideas.md](agent-workflow-ideas.md)). The product owner decides whether,
-when and in what shape we do this.
+when and in what shape we do this. Where this fits in the order of work: [autonomy-roadmap.md](autonomy-roadmap.md), step 5.
 
 ## The idea in short
 
