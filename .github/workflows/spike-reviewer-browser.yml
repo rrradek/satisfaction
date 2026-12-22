@@ -63,7 +63,8 @@ jobs:
           RESULT: ${{ steps.claude.outputs.structured_output }}
         run: |
           { echo '```json'; printf '%s\n' "${RESULT:-no structured output}" | jq . 2>/dev/null || printf '%s\n' "${RESULT:-none}"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          ls -la /tmp/pw-out || true
+          find /tmp "$GITHUB_WORKSPACE" -name "*.png" -newer package.json 2>/dev/null | grep -v node_modules || true
+          mkdir -p /tmp/pw-out && find /tmp "$GITHUB_WORKSPACE" -name "*.png" -newer package.json -not -path "*/node_modules/*" -not -path "/tmp/pw-out/*" -exec cp {} /tmp/pw-out/ \; 2>/dev/null || true
       - uses: actions/upload-artifact@v5
         if: always()
         with:
