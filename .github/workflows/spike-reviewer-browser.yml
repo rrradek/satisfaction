@@ -1,0 +1,68 @@
+# Throwaway spike (autonomy roadmap, step 3): can Claude in GitHub Actions drive the built app
+# in a headless browser through Playwright MCP? Runs only on pushes to spike/reviewer-browser.
+name: Spike reviewer browser
+
+on:
+  push:
+    branches: [spike/reviewer-browser]
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  spike:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Serve the build
+        run: |
+          nohup npx vite preview --port 4173 --strictPort > "$RUNNER_TEMP/preview.log" 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:4173 >/dev/null && break; sleep 1; done
+          curl -sf http://localhost:4173 >/dev/null
+      - name: Install Chromium for Playwright MCP
+        run: npx -y playwright@latest install --with-deps chromium
+      - name: Claude drives the app
+        id: claude
+        timeout-minutes: 15
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            Use the Playwright browser tools only. Do not read or edit repository files.
+            1. Open http://localhost:4173 and take an accessibility snapshot.
+            2. Report the main button text and the title of the timer screen.
+            3. Click the main button „Rozpocznij sesję”. Take a snapshot and report what changed
+               (button texts, the visible time).
+            4. Take a screenshot named after-start.png.
+            5. Open the calendar (button with aria-label „Kalendarz”), take a screenshot named
+               calendar.png and report which view is shown.
+            Answer in the structured output: `ok` (true if every step worked), `steps` (one short
+            English line per step with what you saw), `problems` (anything that failed).
+          claude_args: >-
+            --model sonnet
+            --max-turns 30
+            --mcp-config '{"mcpServers":{"playwright":{"command":"npx","args":["-y","@playwright/mcp@latest","--headless","--isolated","--browser","chromium","--output-dir","/tmp/pw-out"]}}}'
+            --allowedTools "mcp__playwright__*"
+            --disallowedTools "Edit,Write,NotebookEdit,Bash"
+            --json-schema '{"type":"object","properties":{"ok":{"type":"boolean"},"steps":{"type":"array","items":{"type":"string"}},"problems":{"type":"array","items":{"type":"string"}}},"required":["ok","steps","problems"]}'
+      - name: Report
+        if: always()
+        env:
+          RESULT: ${{ steps.claude.outputs.structured_output }}
+        run: |
+          { echo '```json'; printf '%s\n' "${RESULT:-no structured output}" | jq . 2>/dev/null || printf '%s\n' "${RESULT:-none}"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          ls -la /tmp/pw-out || true
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: screenshots
+          path: /tmp/pw-out
+          if-no-files-found: warn
