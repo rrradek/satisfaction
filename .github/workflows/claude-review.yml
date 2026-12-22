@@ -80,9 +80,6 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
 
-      - name: Browser for the E2E tests
-        run: npx playwright install --with-deps chromium
-
       - name: Run the five checks (results go to the reviewer)
         id: checks
         env:

@@ -17,7 +17,7 @@ reviewers come before auto-merge.
 | # | Step | Status | Details |
 |---|---|---|---|
 | 1 | One living spec, spec-first rule, release list in spec §25 | done (#91) | CLAUDE.md "How new work starts" |
-| 2 | E2E foundation (Playwright) | done with spec PR #94 and setup PR #95 (4 tests, CI job `e2e`) | below |
+| 2 | E2E foundation (Playwright) | done with spec PR #94 and setup PR #95 (6 tests: 5 core, 1 feature; CI job `e2e`, Google Chrome preinstalled on the runner) | below |
 | 3 | Reviewer runs the app | feasibility checked 2026-12-22 (#93), not built | below |
 | 4 | Second reviewer from another model (OpenAI) | being designed in another conversation | below |
 | 5 | Release branch with auto-merge | proposal | [release-branch-auto-merge.md](release-branch-auto-merge.md) |
@@ -80,6 +80,8 @@ action, about 3 min for the whole job. What it takes:
   validation), so a PR that changes `claude-review.yml` does not get a real review of itself.
   `github_token: ${{ github.token }}` bypasses that check; useful for a spike, not needed once
   the file is on `main`.
+- Try `--browser chrome` (the Google Chrome preinstalled on the runner, as the E2E job uses):
+  it would skip both install lines above. Not tested in the spike.
 - Pin `@playwright/mcp` to a version instead of `@latest` when this goes into the reviewer.
 - The calendar screenshot showed only the hour grid (the week heading was scrolled out of view)
   and the live block's time label looked drawn twice. Not checked further; worth a look in

@@ -64,7 +64,7 @@ npm run typecheck
 npm run lint
 npm test
 npm run build
-npm run test:e2e    # Playwright on the built app; first time: npx playwright install chromium
+npm run test:e2e    # Playwright on the built app, in the installed Google Chrome
 ```
 
 All five must pass. If you cannot make them pass within the issue's scope, do not open a PR;

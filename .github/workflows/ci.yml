@@ -45,7 +45,7 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      # Google Chrome comes preinstalled on GitHub's Ubuntu runners (playwright.config.ts: channel 'chrome').
       - run: npm run test:e2e
       - uses: actions/upload-artifact@v5
         if: failure()

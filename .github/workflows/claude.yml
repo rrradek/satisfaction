@@ -110,10 +110,6 @@ jobs:
           cache: npm
       - if: steps.prep.outputs.skip == 'false'
         run: npm ci
-      - name: Browser for the E2E tests
-        if: steps.prep.outputs.skip == 'false'
-        run: npx playwright install --with-deps chromium
-
       - name: Claude fixes the PR
         id: claude
         if: steps.prep.outputs.skip == 'false'

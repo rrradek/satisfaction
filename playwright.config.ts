@@ -6,6 +6,8 @@ export default defineConfig({
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
     ...devices['Desktop Chrome'],
+    // The installed Google Chrome: preinstalled on GitHub's runners, so CI installs no browser.
+    channel: 'chrome',
     baseURL: 'http://localhost:4173',
     locale: 'pl-PL',
     timezoneId: 'Europe/Warsaw',

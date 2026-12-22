@@ -81,9 +81,6 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - name: Browser for the E2E tests
-        run: npx playwright install --with-deps chromium
-
       - name: Claude implements the issue
         id: claude
         timeout-minutes: 45
