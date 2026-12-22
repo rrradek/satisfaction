@@ -112,7 +112,7 @@ jobs:
             Never write "@claude" in any comment.
           claude_args: >-
             --model ${{ steps.prep.outputs.model }}
-            --max-turns 80
+            --max-turns 150
             --permission-mode acceptEdits
             --allowedTools "Bash(npm ci),Bash(npm run typecheck),Bash(npm run lint),Bash(npm test:*),Bash(npm run build),Bash(npm run test:e2e),Bash(npx playwright test:*),Bash(npx vitest run:*),Bash(npx tsc:*),Bash(npx eslint:*),Bash(git add:*),Bash(git commit:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh issue view:*),Bash(gh issue comment:*),Bash(ls:*),Bash(mkdir:*)"
             --disallowedTools "Bash(git push:*),Bash(git checkout:*),Bash(git switch:*),Bash(git branch:*),Bash(git reset:*),Bash(git rebase:*),Bash(git merge:*),Bash(gh pr:*),Bash(gh api:*),Bash(gh label:*),Bash(gh project:*),Bash(gh workflow:*),Bash(gh secret:*),Bash(gh variable:*),Bash(gh issue edit:*),Bash(gh issue close:*),Edit(.github/**),Write(.github/**),Edit(docs/specs/**),Write(docs/specs/**),Edit(tasks/**),Write(tasks/**),Edit(scripts/**),Write(scripts/**),Edit(CLAUDE.md),Write(CLAUDE.md),Edit(.claude/**),Write(.claude/**)"

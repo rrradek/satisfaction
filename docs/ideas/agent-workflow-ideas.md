@@ -49,7 +49,7 @@ Review. It checks only between phases, so one phase can go over.
 
 **For us:** not needed while we run on the Claude subscription (`CLAUDE_CODE_OAUTH_TOKEN`).
 The CLI still reports a cost at API prices, but we do not pay it; the real limit is the
-subscription's usage limit. Our brakes today: `--max-turns` (build 80, review 40, fix 50) and
+subscription's usage limit. Our brakes today: `--max-turns` (build 150, review 60, fix 50) and
 `MAX_ROUNDS`.
 
 **When it matters:** as soon as anything runs on a paid API key, e.g. the OpenAI reviewer or a
