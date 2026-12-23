@@ -5,7 +5,12 @@
 #   BLOCKERS otherwise                      → needs-human, card "Needs you"
 # Only PRs from agent/* branches; skips drafts and PRs labeled spec or needs-human.
 # A PR that changes src/ or public/ is also checked in the running app: the reviewer gets
-# Google Chrome through Playwright MCP and the PR's build on http://localhost:4173.
+# Google Chrome through Playwright MCP and the PR's build on http://localhost:4173. If it never
+# opened the app, CLEAN does not count: the PR goes to "Needs you".
+# With OPENAI_REVIEW_ENABLED, Codex (a ChatGPT task, outside this repo) reviews the same commit in
+# parallel. This workflow waits for its comment and makes one decision for both: CLEAN needs both,
+# blockers from either go to the fixer in one round. No Codex review in time: Claude's CLEAN goes
+# to "Needs you", Claude's BLOCKERS go to the fixer as usual.
 name: Claude review
 
 on:
@@ -32,7 +37,7 @@ jobs:
       !contains(github.event.pull_request.labels.*.name, 'spec') &&
       !contains(github.event.pull_request.labels.*.name, 'needs-human')
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 65
     env:
       PR: ${{ github.event.pull_request.number }}
       REPO: ${{ github.repository }}
@@ -106,9 +111,11 @@ jobs:
           BASE_REF: ${{ github.event.pull_request.base.ref }}
         run: |
           set -uo pipefail
-          cfg="$RUNNER_TEMP/mcp.json"
+          # Handed to the reviewer as inline JSON, never as a file path: claude-code-action silently
+          # drops a --mcp-config file when it adds its own MCP server (inline comments, below).
+          no_mcp='mcp={"mcpServers":{}}'
           if ! git diff --name-only "origin/$BASE_REF...HEAD" | grep -qE '^(src|public)/'; then
-            echo '{"mcpServers":{}}' > "$cfg"
+            echo "$no_mcp" >> "$GITHUB_OUTPUT"
             echo "ui=false" >> "$GITHUB_OUTPUT"; echo "App not served: no change in src/ or public/." | tee -a "$GITHUB_STEP_SUMMARY"
             echo "instructions=This PR changes no files in src/ or public/, so the app is not served for this review." >> "$GITHUB_OUTPUT"
             exit 0
@@ -117,8 +124,8 @@ jobs:
           nohup npx vite preview --port 4173 --strictPort > "$RUNNER_TEMP/preview.log" 2>&1 &
           for _ in $(seq 1 30); do curl -sf http://localhost:4173 >/dev/null && break; sleep 1; done
           if ! curl -sf http://localhost:4173 >/dev/null; then
-            echo '{"mcpServers":{}}' > "$cfg"
-            echo "ui=false" >> "$GITHUB_OUTPUT"; echo "::warning::vite preview did not start; review without the app."
+            echo "$no_mcp" >> "$GITHUB_OUTPUT"
+            echo "ui=failed" >> "$GITHUB_OUTPUT"; echo "::warning::vite preview did not start; review without the app."
             echo "instructions=The app could not be started for this review (vite preview failed), so review from the code; say so in the summary." >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -129,7 +136,9 @@ jobs:
             "contextOptions":{"locale":"pl-PL","timezoneId":"Europe/Warsaw","serviceWorkers":"block","viewport":{"width":1280,"height":800}}},
            "outputDir":"$RUNNER_TEMP/pw-out"}
           EOF
-          printf '{"mcpServers":{"playwright":{"command":"npx","args":["-y","@playwright/mcp@0.0.88","--config","%s"]}}}' "$RUNNER_TEMP/playwright-mcp.json" > "$cfg"
+          # Download the package now, so the browser tools are ready when the reviewer starts.
+          npx -y @playwright/mcp@0.0.88 --version || echo "::warning::Playwright MCP could not be downloaded."
+          printf 'mcp={"mcpServers":{"playwright":{"command":"npx","args":["-y","@playwright/mcp@0.0.88","--config","%s"]}}}\n' "$RUNNER_TEMP/playwright-mcp.json" >> "$GITHUB_OUTPUT"
           echo "ui=true" >> "$GITHUB_OUTPUT"; echo "App served on http://localhost:4173 for the reviewer." | tee -a "$GITHUB_STEP_SUMMARY"
           {
             echo "instructions<<EOF_UI"
@@ -196,7 +205,7 @@ jobs:
           claude_args: >-
             --model opus
             --max-turns 60
-            --mcp-config ${{ runner.temp }}/mcp.json
+            --mcp-config '${{ steps.app.outputs.mcp }}'
             --permission-mode default
             --allowedTools "mcp__playwright,mcp__github_inline_comment__create_inline_comment,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Bash(gh issue view:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*)"
             --disallowedTools "Edit,Write,NotebookEdit,Bash(git push:*),Bash(git commit:*),Bash(gh pr merge:*),Bash(gh pr review:*),Bash(gh pr close:*),Bash(gh pr edit:*),Bash(gh api:*),Bash(gh label:*),Bash(gh issue edit:*),Bash(gh issue close:*)"
@@ -211,6 +220,25 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+      - name: Wait for the Codex review of the same commit
+        id: codex
+        if: >-
+          !cancelled() && vars.OPENAI_REVIEW_ENABLED == 'true' &&
+          steps.claude.outcome == 'success' && steps.claude.outputs.structured_output != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          WAIT_MINUTES: 20
+        run: |
+          set -euo pipefail
+          if bash "$RUNNER_TEMP/ops/codex-review.sh" "$PR" "$SHA" "$WAIT_MINUTES" > "$RUNNER_TEMP/codex.md"; then
+            verdict=$(grep -oE 'VERDICT: (CLEAN|BLOCKERS)' "$RUNNER_TEMP/codex.md" | tail -n 1 | cut -d' ' -f2)
+          else
+            verdict=none
+          fi
+          echo "verdict=$verdict" >> "$GITHUB_OUTPUT"
+          echo "Codex verdict for $SHA: $verdict" | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Decide next step
         # !cancelled(): a newer push cancels this run (concurrency); the new run decides instead.
         if: ${{ !cancelled() && steps.prep.outputs.issue != '' && steps.checks.outcome != 'skipped' }}
@@ -224,6 +252,9 @@ jobs:
           CLAUDE_OUTCOME: ${{ steps.claude.outcome }}
           RESULT: ${{ steps.claude.outputs.structured_output }}
           EXEC_FILE: ${{ steps.claude.outputs.execution_file }}
+          CODEX: ${{ steps.codex.outputs.verdict }}   # CLEAN, BLOCKERS, none (no review in time), empty (switched off)
+          CODEX_ON: ${{ vars.OPENAI_REVIEW_ENABLED }}
+          UI: ${{ steps.app.outputs.ui }}   # false = no change in src/ or public/, the app is not needed
           FIX_LOOP_ENABLED: ${{ vars.FIX_LOOP_ENABLED }}
           MAX_ROUNDS: ${{ vars.MAX_ROUNDS || '3' }}
         run: |
@@ -256,10 +287,38 @@ jobs:
             verdict=BLOCKERS
             RESULT=$(printf '%s' "$RESULT" | jq '.blockers += [{"title":"Automatic checks fail","fix":"Make npm run typecheck, lint, test and build pass."}]')
           fi
-          echo "Verdict: $verdict (checks ok: $CHECKS_OK, rounds: $ROUNDS/$MAX_ROUNDS)" | tee -a "$GITHUB_STEP_SUMMARY"
+          # The log hides the reviewer's tool calls, so check here that it really opened the app: a browser
+          # call that worked and names the app's address. Not only browser_navigate: with a fake clock the
+          # reviewer opens the page from its own script (browser_run_code_unsafe).
+          no_app=false
+          if [ "$UI" != "false" ]; then
+            opened=$(jq '[.[].message?.content? | arrays | .[]] as $c
+              | [$c[] | select(.type == "tool_use" and (.name | startswith("mcp__playwright__")) and (.input | tojson | contains(":4173"))) | .id] as $ids
+              | [$c[] | select(.type == "tool_result" and .is_error != true and (.tool_use_id | IN($ids[])))] | length' \
+              "${EXEC_FILE:-/dev/null}" 2>/dev/null || true)
+            echo "Pages opened by the reviewer in the browser: ${opened:-unknown}" | tee -a "$GITHUB_STEP_SUMMARY"
+            if [ "${opened:-0}" = 0 ]; then
+              no_app=true
+              echo "::warning::The reviewer did not open the app. MCP servers: $(jq -c '[.[] | select(.subtype? == "init") | .mcp_servers[]? | {name, status}]' "${EXEC_FILE:-/dev/null}" 2>/dev/null || true)"
+            fi
+          fi
+          # Switched on but no verdict (also when the waiting step itself failed) is never a CLEAN.
+          if [ "${CODEX_ON:-false}" = "true" ]; then CODEX="${CODEX:-none}"; else CODEX=off; fi
+          claude_verdict=$verdict
+          if [ "$CODEX" = "BLOCKERS" ]; then verdict=BLOCKERS; fi
+          echo "Verdict: $verdict (Claude: $claude_verdict, Codex: $CODEX, checks ok: $CHECKS_OK, rounds: $ROUNDS/$MAX_ROUNDS)" | tee -a "$GITHUB_STEP_SUMMARY"
 
+          if [ "$verdict" = "CLEAN" ] && [ "$no_app" = "true" ]; then
+            stop_for_human "The reviewer found no blockers, but it never opened the app in the browser, so this PR's visible changes were not checked. Re-run the job or check the app yourself."
+            exit 0
+          fi
+          if [ "$verdict" = "CLEAN" ] && [ "$CODEX" = "none" ]; then
+            stop_for_human "Claude found no blockers, but there is no Codex review of this commit (usage limit? ChatGPT task paused?). When its comment is there, remove the \`needs-human\` label from the PR and the issue and re-run the job, or review the PR yourself. To work without Codex, set \`OPENAI_REVIEW_ENABLED\` to \`false\`."
+            exit 0
+          fi
           if [ "$verdict" = "CLEAN" ]; then
-            say "✅ **Ready to merge.** The reviewer found no blockers and all checks pass. Have a look and merge."
+            who="The reviewer"; [ "$CODEX" = "off" ] || who="Both reviewers (Claude and Codex)"
+            say "✅ **Ready to merge.** $who found no blockers and all checks pass. Have a look and merge."
             card "Ready to merge"
             exit 0
           fi
@@ -281,11 +340,23 @@ jobs:
           gh label create "round-$next" --repo "$REPO" --color fbca04 --description "Review round $next" >/dev/null 2>&1 || true
           gh pr edit "$PR" --repo "$REPO" --add-label "round-$next" >/dev/null
           blockers=$(printf '%s' "$RESULT" | jq -r '.blockers | to_entries[] | "\(.key + 1). **\(.value.title)**: \(.value.fix)"')
+          if [ "$CODEX" = "BLOCKERS" ]; then
+            # Its "### Blockers" section; the fixer also gets the whole comment (claude.yml).
+            codex_blockers=$(awk '/^(#|##|###) /{p = /^### Blockers/; next} p' "$RUNNER_TEMP/codex.md")
+            [ -z "$blockers" ] || blockers="From Claude's review:
+
+          $blockers
+
+          "
+            blockers="${blockers}From the Codex review:
+
+          ${codex_blockers:-See the blockers in its comment above.}"
+          fi
           # Posted with PROJECT_TOKEN: comments made with GITHUB_TOKEN would not trigger claude.yml.
           GH_TOKEN="$PROJECT_TOKEN" gh pr comment "$PR" --repo "$REPO" --body "@claude Fix the blockers from the review (round $next of $MAX_ROUNDS):
 
           $blockers
 
-          Fix only these points, on this branch. Details are in the reviewer's summary and inline comments above.$stats_line
+          Fix only these points, on this branch. Details are in the review comments above.$stats_line
           <!-- agent-fix-request round=$next -->" >/dev/null
           card "Agent working"

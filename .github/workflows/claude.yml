@@ -89,6 +89,8 @@ jobs:
             echo; echo "## Latest reviewer summary"
             gh api "repos/$REPO/issues/$PR/comments" --paginate \
               --jq '[.[] | select(.user.login == "claude[bot]" and (.body | test("VERDICT: ")))] | last | .body // "(none)"'
+            echo; echo "## Codex review of this commit (second reviewer)"
+            bash "$RUNNER_TEMP/ops/codex-review.sh" "$PR" "$(git rev-parse HEAD)" || echo "(none)"
             echo; echo "## Inline review comments"
             gh api "repos/$REPO/pulls/$PR/comments" --paginate \
               --jq '.[] | select(.user.login == "claude[bot]") | "- \(.path):\(.line // .original_line): \(.body | gsub("\n"; " "))"'
@@ -122,7 +124,7 @@ jobs:
           prompt: |
             You are the FIXER agent for repository ${{ github.repository }}.
             Pull request #${{ github.event.issue.number }} implements issue #${{ steps.ctx.outputs.issue }}.
-            A fix was requested. Read the request, the reviewer summary and the inline comments in
+            A fix was requested. Read the request, both reviews and the inline comments in
             ${{ steps.ctx.outputs.ctx }} (read that file first).
 
             1. Read CLAUDE.md and follow it ("Review fix rounds" section).

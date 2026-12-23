@@ -11,12 +11,12 @@ Work is driven from the [Satisfaction project board](https://github.com/users/rr
 | **Backlog** | Concrete issues that will be done, not ordered yet. Ideas stay outside the repo until their spec change is written. Agents ignore it. |
 | **Todo** | Ordered by the product owner. The dispatcher starts these when their dependencies are closed. |
 | **Agent working** | The builder agent (or the fixer) is working on the issue. |
-| **Code review** | A PR is open; CI and the reviewer agent are checking it. |
+| **Code review** | A PR is open; CI and the reviewers (Claude and, when switched on, Codex) are checking it. |
 | **Needs you** | The agents stopped and need a human decision: a question, a failure or the round limit. |
-| **Ready to merge** | Clean PR: the reviewer found no blockers and all checks pass. Waiting for the product owner to merge. |
+| **Ready to merge** | Clean PR: every reviewer that is switched on found no blockers and all checks pass. Waiting for the product owner to merge. |
 | **Done** | Issue closed (the PR was merged). |
 
-Flow: the **dispatcher** (`dispatcher.yml`, when an issue is closed or an agent run finishes, on a schedule, or by hand) labels a Todo issue `agent:build` → the **builder** (`claude-build.yml`) implements it on `agent/issue-<N>-…`, opens the PR and links it at the top of the issue → **CI** (`ci.yml`) runs typecheck, lint, unit tests, build, the E2E tests (Playwright, `e2e/`) and the forbidden-path guard → the **reviewer** (`claude-review.yml`, Opus) comments and gives a verdict; for a PR that changes `src/` or `public/` it also opens the PR's build in Google Chrome (Playwright MCP), clicks through the acceptance criteria and attaches screenshots to the run → on blockers it asks the **fixer** (`claude.yml`) with an `@claude` comment, up to `MAX_ROUNDS` times → the product owner merges.
+Flow: the **dispatcher** (`dispatcher.yml`, when an issue is closed or an agent run finishes, on a schedule, or by hand) labels a Todo issue `agent:build` → the **builder** (`claude-build.yml`) implements it on `agent/issue-<N>-…`, opens the PR and links it at the top of the issue → **CI** (`ci.yml`) runs typecheck, lint, unit tests, build, the E2E tests (Playwright, `e2e/`) and the forbidden-path guard → the **reviewer** (`claude-review.yml`, Opus) comments and gives a verdict; for a PR that changes `src/` or `public/` it also opens the PR's build in Google Chrome (Playwright MCP), clicks through the acceptance criteria and attaches screenshots to the run (if it could not open the app, a clean verdict does not count and the card goes to **Needs you**); with `OPENAI_REVIEW_ENABLED` it then waits for the second reviewer, **Codex** (below), and decides for both → on blockers from either it asks the **fixer** (`claude.yml`) with an `@claude` comment, up to `MAX_ROUNDS` times → the product owner merges.
 
 Agents never merge, never push to `main`, and never change the spec, `tasks/`, workflows, `scripts/` or `CLAUDE.md`. Rules for the agents are in [CLAUDE.md](CLAUDE.md).
 
@@ -41,7 +41,23 @@ Settings → Secrets and variables → Actions → Variables.
 | `AGENTS_ENABLED` | `false` | Master switch. `false` stops new dispatcher, builder, reviewer and fixer runs (running ones finish; cancel them in Actions to stop at once). |
 | `FIX_LOOP_ENABLED` | `true` | `false`: blockers go straight to **Needs you** instead of the fixer. |
 | `MAX_ROUNDS` | `3` | Fix rounds per PR before **Needs you**. |
+| `OPENAI_REVIEW_ENABLED` | `false` | `true`: **Ready to merge** also needs a clean Codex review of the same commit. Set it to `false` when the ChatGPT limit runs out or the task is paused; Claude then decides alone. |
 | `MAX_PARALLEL` | `2` | Issues in **Agent working** + **Code review** at the same time. |
+
+### Second reviewer (Codex)
+
+A second model reviews every agent PR on the product owner's ChatGPT subscription, at the same time as Claude. It is the scheduled task **Codex PR review** in ChatGPT, not a workflow here: it starts when a PR titled `#<N>: …` is opened or gets new commits, reads the diff, clicks through the built app in a cloud browser and posts one comment that starts with `## Codex review`, names the commit and ends with `VERDICT: CLEAN` or `VERDICT: BLOCKERS`.
+
+After its own review, `claude-review.yml` waits up to 20 minutes for that comment (`scripts/codex-review.sh`) and makes one decision:
+
+| Claude | Codex | Result |
+|---|---|---|
+| clean | clean | **Ready to merge** |
+| blockers from either or both | | One `@claude` fix request with all of them, one round, **Agent working** |
+| clean | no review in time | **Needs you** |
+| blockers | no review in time | Claude's blockers go to the fixer; Codex reviews the next commit |
+
+Only a comment posted through the ChatGPT app by the repository owner counts. The Codex comment never starts a fix by itself.
 
 ### Running a batch
 
