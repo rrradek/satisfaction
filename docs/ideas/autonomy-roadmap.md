@@ -19,7 +19,7 @@ reviewers come before auto-merge.
 | 1 | One living spec, spec-first rule, release list in spec §25 | done (#91) | CLAUDE.md "How new work starts" |
 | 2 | E2E foundation (Playwright) | done with spec PR #94 and setup PR #95 (6 tests: 5 core, 1 feature; CI job `e2e`, Google Chrome preinstalled on the runner) | below |
 | 3 | Reviewer runs the app | built (#97); the first real review (PR #101) had no browser, fixed after it; next real review still to watch | below |
-| 4 | Second reviewer from another model (OpenAI) | being designed in another conversation | below |
+| 4 | Second reviewer from another model (OpenAI) | Codex reviews agent PRs (first: PR #101); shared decision with Claude built, first real run still to watch | below, README "Second reviewer (Codex)" |
 | 5 | Release branch with auto-merge | proposal | [release-branch-auto-merge.md](release-branch-auto-merge.md) |
 | 6 | Release pass: an agent clicks through the release | not started | below |
 | 7 | First release (1.2) in the new flow, then a `docs/lessons.md` entry | not started | spec §25 |
@@ -102,18 +102,24 @@ MCP config (see `docs/lessons.md`, 2026-12-23). The config is now passed as inli
 
 ### 4. Second reviewer (OpenAI)
 
-Designed in a separate conversation. This file only fixes how it plugs in, so steps 3 and 5 do
-not need to change when it arrives:
+How it plugs in, so steps 3 and 5 do not need to change:
 
-- Its own workflow or job, and its own on/off repo variable (e.g. `OPENAI_REVIEW_ENABLED`). The
-  README says the current value. Never assume it is on.
+- Its own on/off repo variable, `OPENAI_REVIEW_ENABLED`. Never assume it is on.
 - It ends its review with the same verdict line as the Claude reviewer: `VERDICT: CLEAN` or
   `VERDICT: BLOCKERS`.
 - Auto-merge (step 5) needs `CLEAN` from **every reviewer that is switched on**.
-- Open for that conversation: does it also run the app (step 3) or only read the diff; how its
-  blockers reach the fixer (today the fixer starts on an `@claude` comment); whether its
-  blockers count as fix rounds (`MAX_ROUNDS`); the cost limit (see
-  [agent-workflow-ideas.md](agent-workflow-ideas.md), idea 3).
+
+**Built 2026-12-23.** Codex runs as a scheduled ChatGPT task on the product owner's subscription (no API
+cost, no computer needed), reads the diff and also clicks through the app.
+
+- `claude-review.yml` waits up to 20 minutes for its comment on the same commit and makes one
+  decision for both reviewers. Blockers from both go to the fixer together and count as one round.
+- Considered and rejected: Codex starting the fixer itself with an `@claude` comment. The two
+  reviewers would then move the card independently (Claude's `CLEAN` could show **Ready to merge**
+  while a fix is running), blockers found at the same time would become two fixes, and
+  `MAX_ROUNDS` would not count Codex's rounds.
+- To watch on the first real PRs: how often Codex does not answer in time (subscription limit), and
+  whether its blockers are real.
 
 ### 6. Release pass
 
