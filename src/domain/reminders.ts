@@ -28,7 +28,12 @@ export function reminderTooltip(remEvery: number): string {
  * pause always lies in the past after the shift, so it never rings twice).
  */
 export function reminderTimes(state: AppState): number[] {
-  if (state.phase !== 'run' || state.paused !== null) return [];
+  return state.paused !== null ? [] : plannedReminderTimes(state);
+}
+
+/** Like `reminderTimes`, but also while paused (times as of the pause; a resume shifts them). */
+export function plannedReminderTimes(state: AppState): number[] {
+  if (state.phase !== 'run') return [];
   if (state.runStart === null || state.runEnd === null || state.remEvery <= 0) return [];
   const step = state.remEvery * MS_PER_MINUTE;
   const times: number[] = [];

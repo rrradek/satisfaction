@@ -10,11 +10,13 @@
   --color-text-secondary: #a1a1a7;
   --color-dial-ticks: #d6d6da;
 
-  /* Reminder edge flash (spec §10): two soft pulses, about 2 s in total */
-  --reminder-flash-width: 5px;
-  --reminder-flash-duration: 1s;
+  /* Reminder edge glow (spec §10): two soft pulses of 2 s, about 4 s in total.
+     A blurred inset shadow has half of its opacity right at the edge and fades out half the blur
+     inside: blur 110px (sigma 55px in Chrome) reaches zero about 110px inside; opacity 0.7 gives about 0.35 at the edge. */
+  --reminder-flash-blur: 110px;
+  --reminder-flash-duration: 2s;
   --reminder-flash-count: 2;
-  --reminder-flash-opacity: 0.55;
+  --reminder-flash-opacity: 0.7;
 
   /* Break phase */
   --color-break-bg: #48484b;
