@@ -31,7 +31,7 @@ test('the reminder glow is a 4 s soft glow that is removed after it ends (§10, 
   const shadow = await page.evaluate(`getComputedStyle(${glow}).boxShadow`);
   expect(active).toBe(4000);
   expect(shadow).toContain('inset');
-  expect(shadow).toContain('220px');
+  expect(shadow).toContain('110px');
 
   await page.waitForTimeout(3000);
   await expect(flash).toHaveCount(1);
@@ -71,6 +71,26 @@ test('the reminder glow does not start in a hidden window nor appear on return (
   await page.clock.runFor('00:20');
   await setVisibility('visible');
   await page.clock.runFor('00:03');
+  await expect(page.locator(FLASH)).toHaveCount(0);
+});
+
+test('the reminder glow does not start on return to a window hidden without ticks (§10, 1.1.3)', async ({ page }) => {
+  await openApp(page);
+  await startSession(page, 'Pisanie');
+  await page.clock.runFor('09:59');
+  await page.evaluate(`(() => {
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  })()`);
+  // The clock jumps over the bowl without any tick running.
+  await page.clock.fastForward('00:02');
+  await page.evaluate(`(() => {
+    Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+    Object.defineProperty(document, 'hidden', { value: false, configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  })()`);
+  await page.clock.runFor('00:01');
   await expect(page.locator(FLASH)).toHaveCount(0);
 });
 

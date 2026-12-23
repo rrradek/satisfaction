@@ -30,8 +30,25 @@ export function ReminderFlash({ state, now, color }: ReminderFlashProps) {
   // Leaving the run (pause, end, abort) removes the glow at once and forgets it.
   if (!running && active !== null) setActive(null);
 
+  const latest = useRef(state);
   useEffect(() => {
-    if (!running) return;
+    latest.current = state;
+  }, [state]);
+
+  // Reminders that came due while the window was hidden are used up: no flash on return (§10).
+  useEffect(() => {
+    const onVisible = (): void => {
+      if (pageVisible()) memory.current.markDue(latest.current, Date.now());
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, []);
+
+  useEffect(() => {
+    if (!running) {
+      memory.current.markDue(state, now); // a pause uses up the reminders due before it
+      return;
+    }
     if (pageVisible()) {
       const due = dueReminderFlash(state, now, (times) => memory.current.unseen(state, times));
       if (due !== null) setActive(reminderKey(state, due));

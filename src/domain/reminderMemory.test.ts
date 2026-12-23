@@ -51,6 +51,25 @@ describe('reminder memory', () => {
     expect(dueReminderFlash(resumed, next, (times) => memory.unseen(resumed, times))).toBe(next);
   });
 
+  it('a pause between the bowl and the next tick uses the reminder up', () => {
+    const memory = createReminderMemory(); // no markDue before the pause
+    const paused = step(started(T0), { type: 'pause' }, T0 + 10 * MIN + 1000);
+    memory.markDue(paused, T0 + 10 * MIN + 1250);
+    const resumeAt = T0 + 13 * MIN + 1000;
+    const resumed = step(paused, { type: 'resume' }, resumeAt);
+    const bowls = audioPlan(resumed, resumeAt).filter((p) => p.sound === 'bowl').map((p) => p.at);
+    expect(memory.unseen(resumed, bowls)).toHaveLength(3);
+    expect(dueReminderFlash(resumed, resumeAt, (times) => memory.unseen(resumed, times))).toBeNull();
+  });
+
+  it('a pause before the bowl keeps it for later', () => {
+    const memory = createReminderMemory();
+    const paused = step(started(T0), { type: 'pause' }, T0 + 9 * MIN);
+    memory.markDue(paused, T0 + 9 * MIN + 250);
+    const resumed = step(paused, { type: 'resume' }, T0 + 12 * MIN);
+    expect(memory.unseen(resumed, reminderTimes(resumed))).toHaveLength(4);
+  });
+
   it('does not mix up two sessions', () => {
     const memory = createReminderMemory();
     memory.markDue(started(T0), T0 + 10 * MIN);

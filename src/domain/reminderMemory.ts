@@ -1,4 +1,4 @@
-import { reminderTimes } from './reminders';
+import { plannedReminderTimes } from './reminders';
 import type { AppState } from './state';
 
 /**
@@ -26,8 +26,10 @@ export function createReminderMemory(): ReminderMemory {
   return {
     unseen: (state, times) => times.filter((at) => !seen.has(reminderKey(state, at))),
     markDue(state, now) {
-      for (const at of reminderTimes(state)) {
-        if (at <= now) seen.add(reminderKey(state, at));
+      // While paused, only reminders due up to the moment of the pause count as used.
+      const limit = state.paused !== null ? Math.min(now, state.paused) : now;
+      for (const at of plannedReminderTimes(state)) {
+        if (at <= limit) seen.add(reminderKey(state, at));
       }
     },
   };

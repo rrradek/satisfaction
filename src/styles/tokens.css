@@ -12,8 +12,8 @@
 
   /* Reminder edge glow (spec §10): two soft pulses of 2 s, about 4 s in total.
      A blurred inset shadow has half of its opacity right at the edge and fades out half the blur
-     inside: blur 220px reaches zero about 110px inside; opacity 0.7 gives about 0.35 at the edge. */
-  --reminder-flash-blur: 220px;
+     inside: blur 110px (sigma 55px in Chrome) reaches zero about 110px inside; opacity 0.7 gives about 0.35 at the edge. */
+  --reminder-flash-blur: 110px;
   --reminder-flash-duration: 2s;
   --reminder-flash-count: 2;
   --reminder-flash-opacity: 0.7;
