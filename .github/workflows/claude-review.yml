@@ -287,11 +287,13 @@ jobs:
             verdict=BLOCKERS
             RESULT=$(printf '%s' "$RESULT" | jq '.blockers += [{"title":"Automatic checks fail","fix":"Make npm run typecheck, lint, test and build pass."}]')
           fi
-          # The log hides the reviewer's tool calls, so check here that it really opened the app.
+          # The log hides the reviewer's tool calls, so check here that it really opened the app: a browser
+          # call that worked and names the app's address. Not only browser_navigate: with a fake clock the
+          # reviewer opens the page from its own script (browser_run_code_unsafe).
           no_app=false
           if [ "$UI" != "false" ]; then
             opened=$(jq '[.[].message?.content? | arrays | .[]] as $c
-              | [$c[] | select(.type == "tool_use" and .name == "mcp__playwright__browser_navigate") | .id] as $ids
+              | [$c[] | select(.type == "tool_use" and (.name | startswith("mcp__playwright__")) and (.input | tojson | contains(":4173"))) | .id] as $ids
               | [$c[] | select(.type == "tool_result" and .is_error != true and (.tool_use_id | IN($ids[])))] | length' \
               "${EXEC_FILE:-/dev/null}" 2>/dev/null || true)
             echo "Pages opened by the reviewer in the browser: ${opened:-unknown}" | tee -a "$GITHUB_STEP_SUMMARY"
