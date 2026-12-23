@@ -78,13 +78,17 @@ test('the reminder glow does not start on return to a window hidden without tick
   await openApp(page);
   await startSession(page, 'Pisanie');
   await page.clock.runFor('09:59');
+  // The installed clock keeps flowing in real time; pause it so no tick runs while hidden.
+  const pausedAt = await page.evaluate<number>('Date.now()');
+  await page.clock.pauseAt(pausedAt + 100);
   await page.evaluate(`(() => {
     Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
     Object.defineProperty(document, 'hidden', { value: true, configurable: true });
     document.dispatchEvent(new Event('visibilitychange'));
   })()`);
-  // The clock jumps over the bowl without any tick running.
-  await page.clock.fastForward('00:02');
+  // The wall clock jumps over the bowl without firing any timer, so no store tick runs.
+  const hiddenAt = await page.evaluate<number>('Date.now()');
+  await page.clock.setSystemTime(hiddenAt + 1_500);
   await page.evaluate(`(() => {
     Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
     Object.defineProperty(document, 'hidden', { value: false, configurable: true });
