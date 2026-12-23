@@ -9,6 +9,31 @@ that we would otherwise repeat the mistake; small fixes do not need one.
 
 ---
 
+## 2026-12-23: The reviewer had no browser and still said CLEAN
+
+**What happened.** The first real review with a browser (PR #101, after #97) had no browser tools.
+The reviewer said so in its comment, judged the code only and ended with `VERDICT: CLEAN`; the
+card went to **Ready to merge**. A second reviewer with a browser found three blockers.
+
+**Cause.** `claude-review.yml` passed the browser setup as a file (`--mcp-config <path>`).
+`claude-code-action` adds its own inline config for the inline-comment tool, and when it merges the
+two it silently drops the file (anthropics/claude-code-action#1544). The spike (#93) worked because it used
+inline JSON and no inline-comment tool. #97 changed both and was checked only locally, without
+the action. Nothing in the workflow checked that the browser was used.
+
+**What we changed.**
+- The browser config is passed to the action as inline JSON.
+- The workflow counts the pages the reviewer opened. For a PR that changes `src/` or `public/`,
+  `CLEAN` with none opened goes to **Needs you**, with a warning in the run.
+
+**Lessons.**
+1. Pass `--mcp-config` to `claude-code-action` as inline JSON, never as a file path.
+2. When an agent must use a tool, let the workflow check that it did. A note in the agent's
+   comment stops nothing.
+3. If the real workflow differs from the spike that proved it, the difference is untested.
+
+---
+
 ## 2026-12-22: The spec came after the issue
 
 **What happened.** After the MVP, two issues (#78 version label, #84 edge flash) were written
